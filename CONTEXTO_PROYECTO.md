@@ -1,6 +1,6 @@
 # SpiruLux: contexto total del proyecto
 
-- **Actualizado:** 2026-11-28
+- **Actualizado:** 2026-11-29
 - **Roles:** Persona A (modelo y validación) · Persona B (algoritmo genético y salidas)
 - **Documentos hermanos:** `REGLAS_DEL_PROYECTO.md`, `FLUJO_DE_TRABAJO.md`, `INTEGRACION_PERSONA_B.md`, `fuentes.md`
 
@@ -209,24 +209,25 @@ spirulux/
 | `config/escenario_base.json` | A | Parámetros del modelo con fuente, unidad y estado | Hecho |
 | `config/referencia.json` | A | Datos publicados para validar | Hecho |
 | `config/reactor.json` | A | Catálogo de reactores (panel plano de 0.5 m y cilindro de Kishi) | Hecho |
-| `config/ag.json` | B | Parámetros del AG y límites de los 12 genes | Pendiente |
+| `config/ag.json` | B | Parámetros del AG y límites de los 12 genes | Hecho (2026-11-29) |
 | `src/modelo/parametros.py` | A | Carga y valida los JSON; `k_extincion` | Hecho |
 | `src/modelo/luz.py` | A | Atenuación de luz | Hecho |
 | `src/modelo/crecimiento.py` | A | Crecimiento de Cornet y factor de temperatura | Hecho |
-| `src/modelo/energia.py` | A | Energía del LED | Hecho (mezclado pendiente) |
-| `src/modelo/carbono.py` | A | Química del carbono, pH, limitación | Hecho (sin conectar) |
+| `src/modelo/energia.py` | A | Energía del LED | Hecho |
+| `src/modelo/carbono.py` | A | Química del carbono, pH, limitación | Hecho (conectado) |
 | `src/modelo/transferencia.py` | A | U_G, kLa, NTU, absorción y pérdida de CO₂, energía del mezclado | Hecho (2026-11-28) |
 | `src/modelo/sensibilidad.py` | A | Análisis OAT de los parámetros provisionales (D8/A5) | Hecho (2026-11-28) |
 | `src/modelo/simulador.py` | A | Une todo; dinámica X + DIC; contrato con el AG | Hecho (v1, con carbono y gases) |
-| `src/ag/individuo.py` | B | Representación de 12 genes, límites, generación aleatoria | Pendiente |
-| `src/ag/aptitud.py` | B | Aptitud en producto del profesor | Pendiente |
-| `src/ag/restricciones.py` | B | Dominio y factibilidad | Pendiente |
-| `src/ag/operadores.py` | B | Selección, cruce y mutación para reales | Pendiente |
-| `src/ag/ag.py` | B | NSGA-II (principal) y modo escalar; historial | Pendiente |
-| `src/salidas/tablas.py` | B | Tablas del mejor por generación y de los tres mejores | Pendiente |
-| `src/salidas/graficas.py` | B | Evolución, Pareto 2D, perfil de luz, biomasa, balances | Pendiente |
-| `src/salidas/video.py` | B | Video resumen del proceso | Pendiente |
-| `main.py` | B | Ejecución completa y modo demo (< 30 s) | Pendiente |
+| `src/ag/individuo.py` | B | Representación de 12 genes, límites, generación aleatoria | Hecho (2026-11-29) |
+| `src/ag/aptitud.py` | B | Aptitud en producto normalizada y balanceada | Hecho (2026-11-29) |
+| `src/ag/restricciones.py` | B | Dominio y factibilidad (tolerancia única) | Hecho (2026-11-29) |
+| `src/ag/operadores.py` | B | Selección, cruce SBX y mutación polinomial | Hecho (2026-11-29) |
+| `src/ag/ag.py` | B | NSGA-II, frente de Pareto, historial y tres mejores distintos | Hecho (2026-11-29) |
+| `src/salidas/tablas.py` | B | Tablas del mejor por generación y de los tres mejores | Hecho (2026-11-29) |
+| `src/salidas/graficas.py` | B | Evolución, Pareto 2D, perfil de luz y series | Hecho (2026-11-29) |
+| `src/salidas/video.py` | B | Video resumen del proceso (MP4 verificado) | Hecho (2026-11-29) |
+| `main.py` | B | Ejecución completa y modo rápido medido | Hecho (2026-11-29) |
+| `app.py` | B | Interfaz web con fórmula y limitaciones visibles | Hecho (2026-11-29) |
 | `tests/test_*.py` | A y B | Pruebas de cada módulo | Ver sección 9 |
 | `docs/fuentes.md` | A | Registro de fuentes verificadas | Vigente |
 | `docs/CONTEXTO_PROYECTO.md` | A | Este documento | Vigente |
@@ -241,21 +242,32 @@ spirulux/
 
 ## 9. Estado actual
 
-**Pruebas por archivo** (total verificado: **154**, de las cuales 3 vienen de un caso parametrizado):
+**Pruebas por archivo** (total verificado: **246**, de las cuales 3 vienen de un caso parametrizado):
 
-| Archivo | Pruebas |
-|---|---|
-| `test_luz.py` | 17 |
-| `test_parametros.py` | 25 |
-| `test_crecimiento.py` | 15 |
-| `test_validacion.py` | 4 |
-| `test_energia.py` | 12 |
-| `test_simulador.py` | 32 |
-| `test_carbono.py` | 21 |
-| `test_transferencia.py` | 17 + 3 parametrizadas |
-| `test_sensibilidad.py` | 8 |
+| Archivo | Pruebas | Parte |
+|---|---|---|
+| `test_luz.py` | 17 | A |
+| `test_parametros.py` | 25 | A |
+| `test_crecimiento.py` | 15 | A |
+| `test_validacion.py` | 4 | A |
+| `test_energia.py` | 12 | A |
+| `test_simulador.py` | 32 | A |
+| `test_carbono.py` | 21 | A |
+| `test_transferencia.py` | 17 + 3 parametrizadas | A |
+| `test_sensibilidad.py` | 8 | A |
+| `test_individuo.py` | 12 | B |
+| `test_aptitud.py` | 11 | B |
+| `test_restricciones.py` | 10 | B |
+| `test_operadores.py` | 9 | B |
+| `test_config_ag.py` | 11 | B |
+| `test_ag.py` | 8 | B |
+| `test_tablas.py` | 6 | B |
+| `test_graficas.py` | 5 | B |
+| `test_video.py` | 5 | B |
+| `test_main.py` | 4 | B |
+| `test_app.py` | 11 | B |
 
-Suite completa corrida el 2026-11-28: **154 passed** (120.75 s; el análisis de sensibilidad explica buena parte del tiempo). Las pruebas que fijaban las limitaciones de carbono/mezclado se actualizaron al implementarlas, como pide C6.
+Suite completa corrida el 2026-11-29: **246 passed in 137.65 s**. Las pruebas que fijaban las limitaciones de carbono/mezclado se actualizaron al implementarlas (C6) y las pruebas de tiempo dejaron de usar umbrales frágiles.
 
 **Resultado de validación vigente:** con las condiciones del experimento de Farges, el modelo da 0.59 g/L y 0.228 g L⁻¹ d⁻¹ contra 0.7 y 0.264 publicados (unos 14 % abajo, conservador). Esa tolerancia (20 %) se fijó después de ver el resultado (C8). El caso del cilindro de Kishi 2020 **no se reproduce** (0.67 g/L y 0.14 g L⁻¹ d⁻¹ contra 1.33–1.42 y 0.27–0.31): queda registrado como pendiente, sin ajustar parámetros para que cuadre (C9).
 
@@ -270,20 +282,20 @@ El detalle de lo hecho y lo pendiente, con casillas, está en `FLUJO_DE_TRABAJO.
 |---|---|---|
 | D1 | NSGA-II como motor principal, con la aptitud en producto calculada siempre; modo escalar opcional para dirigir con la fórmula | A |
 | D2 | El estrés lumínico se mide sobre la luz promedio que ven las células (cambiable a incidente) | A |
-| D3 | Sin vista 3D; demo en menos de 30 s | A |
+| D3 | Sin vista 3D; objetivo de demo en menos de 30 s, medido de forma completa y con aviso si se excede | A y B (2026-11-29) |
 | D4 | Sin finanzas: energía solo en kWh | A |
 | D5 | `eficiencia_co2 = min(1, C fijado / C inyectado)`, 1 si no hay inyección | A (2026-11-28) |
 | D6 | Altura del panel fija en 0.5 m (límite de 100 mbar del soplador) | A (2026-11-28) |
 | D7 | El gen de mezclado es potencia eléctrica por volumen; el mezclado no tiene beneficio de luz | A (2026-11-28) |
 | D8 | `kLa_max = 0.0087 s⁻¹` queda `provisional` e incluye análisis de sensibilidad | A (2026-11-28) |
 | D9 | A4 resuelta: carbono en biomasa seca = 0.32 (F10) para `eficiencia_co2`; 0.506 se conserva como base libre de cenizas y se reporta la sensibilidad | A (2026-11-28) |
+| D10 | A1 cerrada: rangos de los 12 genes en `config/ag.json` (luz 0–400, espesor 2–10, dilución 0.05–0.6, CO₂ 0–2, mezclado 5–100) | A y B (2026-11-29) |
+| D11 | A2 cerrada: la aptitud en producto se calcula y reporta siempre; la evolución la dirige NSGA-II (`modo_escalar = false`) | A y B (2026-11-29) |
+| D12 | A3 cerrada: ε = 1×10⁻⁶ y 200 planes para estimar la normalización | B (2026-11-29) |
 
 ### Abiertas
 | # | Tema | Quién decide |
 |---|---|---|
-| A1 | Rangos de los 12 genes para `config/ag.json`. Propuesta de A: luz 0 a 400, espesor 2 a 10, dilución 0.05 a 0.6, CO₂ 0 a 2, mezclado 5 a 100 | A y B |
-| A2 | Si la fórmula del producto debe dirigir la evolución o solo reportarse | A, B y el profesor |
-| A3 | Valor de ε en la aptitud y tamaño de la muestra de normalización | B |
 | A5 | Valores de diseño provisionales: `X_min`, biomasa inicial, 35 °C, área 0.1 m² | A y B |
 
 ---
@@ -331,7 +343,8 @@ python -m venv .venv
 pip install -r requirements.txt
 
 # Siempre
-.venv\Scripts\python -m pytest -q      # todas las pruebas (154 verificado el 2026-11-28)
+.venv\Scripts\python -m pytest -q      # todas las pruebas (246 verificado el 2026-11-29)
+python -m streamlit run app.py         # interfaz web (dependencia acordada el 2026-11-29, C11)
 ```
 
 Uso mínimo del simulador:

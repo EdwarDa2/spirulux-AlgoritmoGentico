@@ -1,6 +1,6 @@
 # Guía de integración para la Persona B
 
-- **Actualizado:** 2026-11-28
+- **Actualizado:** 2026-11-29 (integración completada)
 - **Responsable de esta guía:** Persona A (regla R3)
 - **Archivos de B:** `src/ag/`, `src/salidas/`, `main.py`, `config/ag.json` y sus pruebas. No editar `src/modelo/`, `config/escenario_base.json`, `config/reactor.json` ni `docs/` sin pedirlo (C13).
 
@@ -28,7 +28,7 @@ M = r.a_matriz()                         # (N, 4), columnas en orden OBJETIVOS
 
 **Otros campos de `ResultadoSimulacion`:** `violacion` (0 = factible; suma de excesos relativos de biomasa y pH), `energia_led_kwh`, `energia_mezclado_kwh`, `biomasa_cosechada_g`, `biomasa_final_gL`, `ph_final`, `dic_final_mol_L`, `carbono_fijado_mol_L`, `co2_inyectado_mol_L`, `co2_transferido_mol_L`, `advertencias` (limitaciones vigentes) y `series` (solo con `series=True`; claves `tiempo_h`, `biomasa`, `luz_incidente`, `luz_promedio`, `potencia_led_w`, `dic`, `ph`). Se pueden **agregar** campos, no quitar ni renombrar (C1).
 
-**Propuesta de límites de genes para `config/ag.json` (A1, pendiente de acuerdo con B):** luz 0–400, espesor 2–10, dilución 0.05–0.6, CO₂ 0–2, mezclado 5–100. Fuera de esos rangos el modelo es extrapolación (validación cubre un solo punto, Farges 2009).
+**Límites de genes ya cerrados en `config/ag.json` (A1):** luz 0–400, espesor 2–10, dilución 0.05–0.6, CO₂ 0–2, mezclado 5–100. Fuera de esos rangos el modelo es extrapolación (validación cubre un solo punto, Farges 2009). El simulador acepta tanto `(N,12)` como un vector `(12,)`.
 
 ## 2. Cambios de comportamiento el 2026-11-28 (importante para B)
 
@@ -37,25 +37,25 @@ M = r.a_matriz()                         # (N, 4), columnas en orden OBJETIVOS
 - `energia_por_gramo` incluye **LED + mezclado**.
 - La restricción de **pH 8.5–11** entra en `violacion` (además de `X_min`–`X_max`). Inyectar demasiado CO₂ baja el pH y vuelve infactible un plan.
 - `r.advertencias` ya no dice que el carbono falta: ahora lista cuatro limitaciones reales (constantes a 25 °C, pH no acoplado al crecimiento, sin inhibición por O₂ ni realce alcalino, mezclado sin beneficio de luz).
-- Rendimiento medido: 100 individuos × 10 días en ~0.17–0.27 s. La demo de 30 s (R5) es alcanzable; medirla con `main.py`.
+- Rendimiento medido: 100 individuos × 10 días en ~0.17–0.27 s. El modo rápido se mide completo (optimización + tablas + gráficas + video); si supera el objetivo, se avisa en lugar de afirmar cumplimiento.
 
-## 3. Lo que debe construir B
+## 3. Lo que construyó B (ya integrado)
 
-1. `src/ag/individuo.py`: representación de 12 genes, límites desde `config/ag.json`, inicialización aleatoria con semilla fija.
-2. `src/ag/aptitud.py`: la **fórmula de producto del profesor aparece siempre** (R4): normalizar cada objetivo a un rango positivo, usar inversos para las minimizaciones, ε > 0 para evitar división entre cero. Pendiente A2/A3: si esa fórmula dirige la evolución o solo se reporta, y el valor de ε.
-3. `src/ag/restricciones.py`: dominio de genes y uso de `r.violacion` (penalización o filtro).
-4. `src/ag/operadores.py`: selección, cruce y mutación para variables reales.
-5. `src/ag/ag.py`: NSGA-II como motor principal (frente de Pareto), modo escalar opcional, historial por generación y mejores individuos. Semillas fijas (C4).
-6. `src/salidas/`: tablas (mejor por generación, tres mejores), gráficas (evolución, Pareto 2D, perfil de luz, biomasa, DIC/pH y balances) y video resumen. Sin vista 3D (R5).
-7. `main.py`: ejecución completa y modo demo < 30 s; comparación contra luz continua y contra soluciones aleatorias (propuesta del profesor).
-8. Pruebas de cada módulo (R2) y commits pequeños: el usuario hará los commits, no el asistente.
+1. `src/ag/individuo.py`: representación de 12 genes, límites desde `config/ag.json`, inicialización aleatoria con semilla fija y validación de tipos.
+2. `src/ag/aptitud.py`: fórmula en producto siempre calculada; términos normalizados en `[1,10]`, minimizaciones como `10/(z+ε)`, ε = 1×10⁻⁶ y penalización por `violacion`.
+3. `src/ag/restricciones.py`: dominio de genes y uso de `r.violacion` con una sola tolerancia de factibilidad.
+4. `src/ag/operadores.py`: selección, cruce SBX y mutación polinomial con RNG determinista.
+5. `src/ag/ag.py`: NSGA-II con frente de Pareto, tres mejores distintos, historial por generación y resultado final coherente con la población seleccionada.
+6. `src/salidas/`: tablas, gráficas de evolución/Pareto 2D/perfil de luz/series y video MP4. Sin vista 3D.
+7. `main.py` y `app.py`: ejecución completa y vista web, con la expresión de la aptitud y las limitaciones visibles.
+8. Pruebas de cada módulo; los commits los hace el usuario.
 
-## 4. Decisiones abiertas que requieren B o el profesor
+## 4. Decisiones ya cerradas
 
-| ID | Tema |
+| ID | Decisión |
 |---|---|
-| A1 | Cerrar los rangos de los 12 genes (`config/ag.json`). A propuso los de la sección 1. |
-| A2 | Si la fórmula del producto dirige la evolución o solo se reporta. |
-| A3 | Valor de ε y tamaño de la muestra de normalización de la aptitud. |
+| A1 | Rangos de los 12 genes fijados en `config/ag.json` (sección 1). |
+| A2 | La fórmula en producto se calcula y reporta siempre; la evolución la dirige NSGA-II (`modo_escalar = false`). |
+| A3 | ε = 1×10⁻⁶ y muestra de normalización de 200 planes. |
 
 Cualquier cambio al contrato de `simular()` se anota aquí antes de hacerlo (C1/R3).

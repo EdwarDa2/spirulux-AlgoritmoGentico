@@ -1,7 +1,6 @@
 """Manejo de restricciones y factibilidad para el Algoritmo Genético.
 
-Responsable: Persona B (Regla C13)
-Restricciones del proyecto (notación de conjuntos en README.md):
+Restricciones consideradas:
 - x_j en [min_j, max_j] para cada gen
 - X(t) en [0.1, 2.5] g/L
 - pH(t) en [8.5, 11.0]
@@ -20,6 +19,9 @@ from src.modelo.simulador import OBJETIVOS
 # ("productividad_biomasa", "energia_por_gramo", "eficiencia_co2", "estres_luminico")
 DIRECCIONES_OBJETIVOS = np.array([1, -1, 1, -1], dtype=int)
 
+# Tolerancia única de factibilidad, compartida por dominancia, selección y penalización.
+TOL_FACTIBILIDAD = 1e-6
+
 
 def calcular_violacion_dominio(
     genes: Union[np.ndarray, list, tuple],
@@ -33,6 +35,9 @@ def calcular_violacion_dominio(
     g = np.asarray(genes, dtype=float)
     lim_inf, lim_sup = obtener_limites(config_ag)
     rango = lim_sup - lim_inf
+    # Si un gen tiene cota inferior igual a la superior, no se puede normalizar
+    # el exceso: se usa un rango de 1 para evitar divisiones por cero.
+    rango = np.where(rango > 0.0, rango, 1.0)
 
     # Excesos inferiores y superiores normalizados
     exceso_inf = np.maximum(0.0, (lim_inf - g) / rango)
@@ -46,7 +51,7 @@ def calcular_violacion_dominio(
 
 def es_factible(
     violacion: Union[float, np.ndarray],
-    tol: float = 1e-6,
+    tol: float = TOL_FACTIBILIDAD,
 ) -> Union[bool, np.ndarray]:
     """Indica si una solución (o conjunto de soluciones) es factible (violación <= tol)."""
     v = np.asarray(violacion, dtype=float)
@@ -80,7 +85,7 @@ def domina_con_restricciones(
     obj_b: np.ndarray,
     viol_b: float,
     direcciones: Optional[np.ndarray] = None,
-    tol: float = 1e-7,
+    tol: float = TOL_FACTIBILIDAD,
 ) -> bool:
     """Aplica la regla de dominancia con restricciones de Deb (2002):
 
@@ -118,7 +123,7 @@ def domina_con_restricciones(
 
 def clasificar_factibilidad(
     violacion: Union[float, np.ndarray],
-    tol: float = 1e-6,
+    tol: float = TOL_FACTIBILIDAD,
 ) -> Tuple[np.ndarray, np.ndarray]:
     """Retorna los índices de individuos factibles e infactibles."""
     v = np.atleast_1d(np.asarray(violacion, dtype=float))

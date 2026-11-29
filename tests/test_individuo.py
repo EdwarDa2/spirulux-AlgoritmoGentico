@@ -66,6 +66,13 @@ def test_validar_genes_dimension_incorrecta():
         validar_genes(np.ones((4, 11)))
 
 
+def test_validar_genes_escalar_es_value_error():
+    with pytest.raises(ValueError, match="Se esperan 12 genes"):
+        validar_genes(1.0)
+    with pytest.raises(ValueError, match="Se esperan 12 genes"):
+        validar_genes(5)
+
+
 def test_validar_genes_nan_o_inf():
     ind = np.ones(12)
     ind[0] = np.nan

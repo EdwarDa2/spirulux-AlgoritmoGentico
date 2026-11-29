@@ -84,8 +84,10 @@ def test_obtener_limites_forma_y_orden(config_ag):
 
 def test_parametros_algoritmo_y_aptitud(config_ag):
     alg = config_ag["algoritmo"]
-    assert alg["tamano_poblacion"] > 0
-    assert alg["generaciones"] > 0
+    # El tamaño de población y las generaciones se definen solo en los modos;
+    # evitar duplicarlos aquí para que exista un único mecanismo.
+    assert "tamano_poblacion" not in alg
+    assert "generaciones" not in alg
     assert 0.0 < alg["probabilidad_cruce"] <= 1.0
     assert 0.0 < alg["probabilidad_mutacion"] <= 1.0
     assert alg["eta_cruce"] > 0
@@ -139,4 +141,35 @@ def test_validacion_detecta_errores_en_estructura(config_ag):
     invalido = copy.deepcopy(config_ag)
     invalido["limites_genes"]["espesor_cultivo"]["min"] = 0.0
     with pytest.raises(ValueError, match="estrictamente > 0"):
+        validar_config_ag(invalido)
+
+
+def test_validacion_rechaza_tipos_incorrectos_con_value_error(config_ag):
+    # Los booleanos no se aceptan como semilla aunque Python los trate como int
+    invalido = copy.deepcopy(config_ag)
+    invalido["semilla"] = True
+    with pytest.raises(ValueError, match="semilla.*entero"):
+        validar_config_ag(invalido)
+
+    # Límites de genes con tipo incorrecto: ValueError claro, nunca TypeError
+    for valor in ("2.0", None, True):
+        invalido = copy.deepcopy(config_ag)
+        invalido["limites_genes"]["espesor_cultivo"]["min"] = valor
+        with pytest.raises(ValueError, match="espesor_cultivo.min.*número"):
+            validar_config_ag(invalido)
+
+    invalido = copy.deepcopy(config_ag)
+    invalido["limites_genes"]["luz_bloque_1"] = [0.0, 400.0]
+    with pytest.raises(ValueError, match="definición del gen.*objeto"):
+        validar_config_ag(invalido)
+
+    for campo in ("probabilidad_cruce", "eta_mutacion"):
+        invalido = copy.deepcopy(config_ag)
+        invalido["algoritmo"][campo] = "alto"
+        with pytest.raises(ValueError, match=f"algoritmo.{campo}.*número"):
+            validar_config_ag(invalido)
+
+    invalido = copy.deepcopy(config_ag)
+    invalido["modo_demo"]["generaciones"] = True
+    with pytest.raises(ValueError, match="modo_demo.generaciones.*entero positivo"):
         validar_config_ag(invalido)

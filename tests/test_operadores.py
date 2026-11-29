@@ -88,3 +88,48 @@ def test_generar_descendencia_dimensiones_y_dominio(config_ag):
     assert isinstance(hijos, np.ndarray)
     assert hijos.shape == (n, 12)
     assert np.all(genes_en_dominio(hijos, config_ag))
+
+
+def test_generar_descendencia_sin_aptitudes_es_value_error(config_ag):
+    padres = generar_poblacion(6, config_ag, rng=crear_rng(1))
+
+    # Modo escalar explícito sin aptitudes
+    with pytest.raises(ValueError, match="aptitudes"):
+        generar_descendencia(padres, modo_escalar=True, config_ag=config_ag, rng=crear_rng(2))
+
+    # Sin frentes se cae al modo escalar: también debe fallar con mensaje claro
+    with pytest.raises(ValueError, match="aptitudes"):
+        generar_descendencia(padres, rangos_frente=None, config_ag=config_ag, rng=crear_rng(2))
+
+
+def test_operadores_publicos_sin_rng_son_deterministas(config_ag):
+    lim_inf, lim_sup = obtener_limites(config_ag)
+    p1 = np.full(12, 10.0)
+    p2 = np.full(12, 20.0)
+
+    h1a, h2a = cruce_sbx(p1, p2, lim_inf, lim_sup)
+    h1b, h2b = cruce_sbx(p1, p2, lim_inf, lim_sup)
+    np.testing.assert_array_equal(h1a, h1b)
+    np.testing.assert_array_equal(h2a, h2b)
+
+    m1 = mutacion_polinomial(p1, lim_inf, lim_sup)
+    m2 = mutacion_polinomial(p1, lim_inf, lim_sup)
+    np.testing.assert_array_equal(m1, m2)
+
+    rangos = np.zeros(2, dtype=int)
+    distancias = np.ones(2, dtype=float)
+    g1 = seleccion_torneo_binario(0, 1, rangos, distancias)
+    g2 = seleccion_torneo_binario(0, 1, rangos, distancias)
+    assert g1 == g2
+
+    aptitudes = np.array([3.0, 3.0])
+    e1 = seleccion_torneo_escalar(0, 1, aptitudes)
+    e2 = seleccion_torneo_escalar(0, 1, aptitudes)
+    assert e1 == e2
+
+    padres = generar_poblacion(4, config_ag)
+    d1 = generar_descendencia(padres, rangos_frente=np.zeros(4, dtype=int),
+                              distancias_hacinamiento=np.ones(4), config_ag=config_ag)
+    d2 = generar_descendencia(padres, rangos_frente=np.zeros(4, dtype=int),
+                              distancias_hacinamiento=np.ones(4), config_ag=config_ag)
+    np.testing.assert_array_equal(d1, d2)

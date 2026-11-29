@@ -2,8 +2,6 @@
     "descripcion": "Configuración del Algoritmo Genético (NSGA-II) y límites de optimización para SpiruLux",
     "semilla": 42,
     "algoritmo": {
-        "tamano_poblacion": 100,
-        "generaciones": 50,
         "probabilidad_cruce": 0.9,
         "probabilidad_mutacion": 0.08333333333333333,
         "eta_cruce": 15.0,
@@ -91,7 +89,7 @@
     "modo_demo": {
         "tamano_poblacion": 30,
         "generaciones": 15,
-        "descripcion": "Configuración reducida para ejecutar optimización y salidas en menos de 30 segundos (R5)"
+        "descripcion": "Configuración reducida para una ejecución rápida de optimización y salidas"
     },
     "modo_completo": {
         "tamano_poblacion": 100,

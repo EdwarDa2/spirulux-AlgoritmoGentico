@@ -1,8 +1,7 @@
 """Operadores genéticos para variables reales: selección, cruce SBX y mutación polinomial.
 
-Responsable: Persona B (Regla C13)
-Todos los operadores son deterministas bajo una semilla fija (C4) y respetan
-las cotas de los 12 genes (C5).
+Los operadores son deterministas cuando se usa la semilla de la configuración
+y respetan las cotas de los 12 genes.
 """
 from typing import Optional, Dict, Any, Tuple, Union
 
@@ -26,7 +25,7 @@ def cruce_sbx(
     Genera dos hijos que respetan estrictamente [lim_inf, lim_sup].
     """
     if rng is None:
-        rng = np.random.default_rng()
+        rng = crear_rng()
 
     p1 = np.asarray(padre1, dtype=float)
     p2 = np.asarray(padre2, dtype=float)
@@ -93,7 +92,7 @@ def mutacion_polinomial(
 ) -> np.ndarray:
     """Mutación polinomial acotada (Polynomial Mutation) para variables reales."""
     if rng is None:
-        rng = np.random.default_rng()
+        rng = crear_rng()
 
     ind = np.copy(individuo)
     rango = lim_sup - lim_inf
@@ -143,7 +142,7 @@ def seleccion_torneo_binario(
     3. Si están empatados, desempata aleatoriamente.
     """
     if rng is None:
-        rng = np.random.default_rng()
+        rng = crear_rng()
 
     r1, r2 = rangos_frente[idx1], rangos_frente[idx2]
     if r1 < r2:
@@ -166,9 +165,9 @@ def seleccion_torneo_escalar(
     aptitudes: np.ndarray,
     rng: Optional[np.random.Generator] = None,
 ) -> int:
-    """Torneo binario para modo escalar basado en aptitud del profesor (mayor es mejor)."""
+    """Torneo binario para modo escalar basado en la aptitud en producto (mayor es mejor)."""
     if rng is None:
-        rng = np.random.default_rng()
+        rng = crear_rng()
 
     a1, a2 = aptitudes[idx1], aptitudes[idx2]
     if a1 > a2:
@@ -190,6 +189,10 @@ def generar_descendencia(
     """Genera una población de descendientes (hijos) del mismo tamaño que la población padre.
 
     Aplica selección por torneo binario, cruce SBX y mutación polinomial.
+
+    La selección escalar (o la selección sin frentes) requiere un arreglo de
+    aptitudes; si no se proporciona se lanza ValueError en lugar de fallar con
+    un error de tipos.
     """
     if config_ag is None:
         config_ag = cargar_config_ag()
@@ -212,6 +215,11 @@ def generar_descendencia(
         j1, j2 = rng.integers(0, n, size=2)
 
         if modo_escalar or rangos_frente is None:
+            if aptitudes is None:
+                raise ValueError(
+                    "La selección escalar requiere 'aptitudes' (un arreglo de aptitudes); "
+                    "proporcione 'aptitudes' o use la selección por frentes con 'rangos_frente'"
+                )
             p1_idx = seleccion_torneo_escalar(i1, i2, aptitudes, rng=rng)
             p2_idx = seleccion_torneo_escalar(j1, j2, aptitudes, rng=rng)
         else:

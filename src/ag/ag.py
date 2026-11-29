@@ -1,22 +1,25 @@
 """Motor principal del Algoritmo Genético Multiobjetivo (NSGA-II) para SpiruLux.
 
-Responsable: Persona B (Regla C13)
 Características:
 - Ordenamiento no dominado rápido con restricciones de Deb (2002).
 - Distancia de hacinamiento (crowding distance) para preservación de diversidad.
 - Historial generacional de métricas.
 - Selección estructurada de los tres mejores individuos representativos.
-- Determinismo por semilla fija (C4).
-- Modo demo rápido (< 30 s, Regla R5) y modo completo.
+- Determinismo por semilla fija.
+- Modo demo rápido y modo completo.
 """
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from typing import Optional, Dict, Any, List, Tuple, Union, Callable
 
 import numpy as np
 
 from src.ag.individuo import cargar_config_ag, generar_poblacion, crear_rng, obtener_limites
-from src.ag.restricciones import domina_con_restricciones, DIRECCIONES_OBJETIVOS
+from src.ag.restricciones import (
+    domina_con_restricciones,
+    DIRECCIONES_OBJETIVOS,
+    TOL_FACTIBILIDAD,
+)
 from src.ag.aptitud import (
     EscalaNormalizacion,
     EvaluacionPoblacion,
@@ -25,7 +28,7 @@ from src.ag.aptitud import (
     calcular_aptitud_producto,
 )
 from src.ag.operadores import generar_descendencia
-from src.modelo.simulador import ConfigSimulacion, OBJETIVOS, NOMBRES_GENES
+from src.modelo.simulador import ConfigSimulacion, ResultadoSimulacion, OBJETIVOS, NOMBRES_GENES
 
 
 @dataclass
@@ -158,51 +161,90 @@ def seleccionar_mejores_tres(
     evaluacion: EvaluacionPoblacion,
     frentes: List[np.ndarray],
 ) -> List[Dict[str, Any]]:
-    """Extrae al menos los tres mejores individuos representativos del frente de Pareto:
+    """Extrae tres individuos distintos, recorriendo los frentes en orden.
 
-    1. 'Mejor equilibrio global': Mayor aptitud en producto del profesor.
-    2. 'Mayor productividad': Mejor biomasa dentro del frente factible (o menor violación).
-    3. 'Mayor eficiencia energética': Menor consumo eléctrico kWh/g en el frente factible.
+    Para cada criterio se toma el mejor individuo que todavía no haya sido
+    elegido; si el frente actual ya fue agotado, se continúa con el siguiente:
+
+    1. 'Mejor equilibrio global': mayor aptitud en producto.
+    2. 'Máxima productividad de biomasa': mayor objetivo 0.
+    3. 'Mayor eficiencia energética': menor objetivo 1 (kWh/g).
     """
-    # Preferir individuos del primer frente de Pareto (F0)
-    indices_frente = frentes[0] if len(frentes) > 0 else np.arange(len(evaluacion.genes))
+    frentes_validos = [f for f in frentes if len(f) > 0] if frentes else []
+    if not frentes_validos:
+        frentes_validos = [np.arange(len(evaluacion.genes))]
 
-    obj = evaluacion.objetivos[indices_frente]
-    apt = evaluacion.aptitud_producto[indices_frente]
-    genes = evaluacion.genes[indices_frente]
-    viol = evaluacion.violacion[indices_frente]
+    if np.unique(np.concatenate(frentes_validos)).size < 3:
+        raise ValueError("Se requieren al menos tres individuos distintos para seleccionar los mejores tres")
 
-    # 1. Mejor equilibrio global (fórmula de aptitud del profesor)
-    idx_mejor_apt = np.argmax(apt)
+    apt = evaluacion.aptitud_producto
+    obj = evaluacion.objetivos
+    ya_elegidos: set = set()
 
-    # 2. Mayor productividad de biomasa (objetivo 0)
-    idx_mejor_prod = np.argmax(obj[:, 0])
+    def elegir(score: np.ndarray, maximizar: bool) -> Optional[int]:
+        """Devuelve el mejor índice global disponible, cayendo al siguiente frente."""
+        for frente in frentes_validos:
+            candidatos = np.asarray([i for i in frente if int(i) not in ya_elegidos], dtype=int)
+            if candidatos.size == 0:
+                continue
+            valores = score[candidatos]
+            mejor_local = int(np.argmax(valores) if maximizar else np.argmin(valores))
+            return int(candidatos[mejor_local])
+        return None
 
-    # 3. Menor energía por gramo (objetivo 1)
-    idx_menor_energia = np.argmin(obj[:, 1])
-
-    seleccionados = []
-    etiquetas = [
-        ("Mejor equilibrio global (Aptitud profesor)", idx_mejor_apt),
-        ("Máxima productividad de biomasa", idx_mejor_prod),
-        ("Mayor eficiencia energética (Menor kWh/g)", idx_menor_energia),
+    planes = [
+        ("Mejor equilibrio global (aptitud en producto)", apt, True),
+        ("Máxima productividad de biomasa", obj[:, 0], True),
+        ("Mayor eficiencia energética (menor kWh/g)", obj[:, 1], False),
     ]
 
-    for etiqueta, idx_local in etiquetas:
-        idx_global = indices_frente[idx_local]
+    seleccionados = []
+    for etiqueta, score, maximizar in planes:
+        idx_global = elegir(score, maximizar)
+        if idx_global is None:
+            raise ValueError("No hay suficientes individuos distintos para seleccionar los mejores tres")
+        ya_elegidos.add(idx_global)
         seleccionados.append({
             "criterio": etiqueta,
-            "indice_global": int(idx_global),
-            "genes": {NOMBRES_GENES[k]: float(genes[idx_local, k]) for k in range(12)},
-            "genes_arreglo": np.copy(genes[idx_local]),
-            "objetivos": {OBJETIVOS[k]: float(obj[idx_local, k]) for k in range(4)},
-            "objetivos_arreglo": np.copy(obj[idx_local]),
-            "aptitud_producto": float(apt[idx_local]),
-            "violacion": float(viol[idx_local]),
-            "factible": bool(viol[idx_local] <= 1e-6),
+            "indice_global": idx_global,
+            "genes": {NOMBRES_GENES[k]: float(evaluacion.genes[idx_global, k]) for k in range(12)},
+            "genes_arreglo": np.copy(evaluacion.genes[idx_global]),
+            "objetivos": {OBJETIVOS[k]: float(obj[idx_global, k]) for k in range(4)},
+            "objetivos_arreglo": np.copy(obj[idx_global]),
+            "aptitud_producto": float(apt[idx_global]),
+            "violacion": float(evaluacion.violacion[idx_global]),
+            "factible": bool(evaluacion.violacion[idx_global] <= TOL_FACTIBILIDAD),
         })
 
     return seleccionados
+
+
+def _concatenar_resultado_seleccionado(
+    eval_actual: EvaluacionPoblacion,
+    eval_hijos: EvaluacionPoblacion,
+    idx_sel: np.ndarray,
+) -> ResultadoSimulacion:
+    """Concatena los resultados de P_t y Q_t y conserva solo los índices seleccionados.
+
+    Todos los campos de tipo arreglo quedan alineados con los genes finales;
+    'series' se deja en None (las evaluaciones internas no guardan series).
+    """
+    r_actual = eval_actual.resultado_simulacion
+    r_hijos = eval_hijos.resultado_simulacion
+    valores: Dict[str, Any] = {}
+
+    for campo in fields(r_actual):
+        nombre = campo.name
+        actual = getattr(r_actual, nombre)
+        hijos = getattr(r_hijos, nombre)
+        if nombre == "series":
+            valores[nombre] = None
+        elif isinstance(actual, np.ndarray):
+            valores[nombre] = np.concatenate([actual, hijos])[idx_sel]
+        else:
+            valores[nombre] = actual  # p. ej. 'advertencias' (lista)
+
+    return ResultadoSimulacion(**valores)
 
 
 def ejecutar_ag(
@@ -215,6 +257,9 @@ def ejecutar_ag(
     callback: Optional[Callable[[HistorialGeneracion], None]] = None,
 ) -> ResultadoAG:
     """Ejecuta el Algoritmo Genético Multiobjetivo NSGA-II de SpiruLux."""
+    if modo not in ("demo", "completo"):
+        raise ValueError(f"modo debe ser 'demo' o 'completo', se recibió {modo!r}")
+
     t_inicio = time.perf_counter()
 
     if config_ag is None:
@@ -320,7 +365,7 @@ def ejecutar_ag(
             violacion=viol_rt[idx_sel],
             aptitud_producto=apt_rt[idx_sel],
             factible=fact_rt[idx_sel],
-            resultado_simulacion=eval_actual.resultado_simulacion,  # referencia base
+            resultado_simulacion=_concatenar_resultado_seleccionado(eval_actual, eval_hijos, idx_sel),
             escala=escala,
         )
 

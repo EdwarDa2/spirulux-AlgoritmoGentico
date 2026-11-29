@@ -1,9 +1,8 @@
-"""Cálculo de la función de aptitud del profesor y evaluación de poblaciones.
+"""Cálculo de la aptitud en producto y evaluación de poblaciones.
 
-Responsable: Persona B (Regla C13)
-Regla R4: La función de aptitud pedida por el profesor debe aparecer en el código:
-- Producto de los 4 objetivos normalizados a rangos positivos.
-- Minimizaciones expresadas como inversos (1 / z).
+La aptitud combina los 4 objetivos normalizados a rangos positivos:
+- Producto de los 4 términos normalizados.
+- Minimizaciones expresadas como inversos balanceados (10 / z).
 - Parámetro epsilon > 0 para evitar divisiones entre cero.
 - Análisis de rango de cada objetivo (EscalaNormalizacion).
 """
@@ -13,7 +12,7 @@ from typing import Optional, Dict, Any, Union, Tuple
 import numpy as np
 
 from src.ag.individuo import cargar_config_ag, generar_poblacion, crear_rng, validar_genes
-from src.ag.restricciones import calcular_violacion_total, es_factible
+from src.ag.restricciones import calcular_violacion_total, es_factible, TOL_FACTIBILIDAD
 from src.modelo.simulador import simular, ConfigSimulacion, ResultadoSimulacion, OBJETIVOS
 
 
@@ -38,7 +37,7 @@ class EvaluacionPoblacion:
     genes: np.ndarray                  # (N, 12)
     objetivos: np.ndarray              # (N, 4) en orden OBJETIVOS
     violacion: np.ndarray              # (N,) violación total
-    aptitud_producto: np.ndarray       # (N,) aptitud escalar según fórmula del profesor
+    aptitud_producto: np.ndarray       # (N,) aptitud escalar en producto
     factible: np.ndarray               # (N,) booleanos
     resultado_simulacion: ResultadoSimulacion
     escala: EscalaNormalizacion
@@ -78,23 +77,56 @@ def estimar_rangos_normalizacion(
     return EscalaNormalizacion(minimos=minimos_seguros, maximos=maximos_seguros)
 
 
+def calcular_terminos_normalizados(
+    objetivos: np.ndarray,
+    escala: EscalaNormalizacion,
+    epsilon: float = 1e-6,
+) -> np.ndarray:
+    """Devuelve la matriz (N, 4) de términos de aptitud, cada uno en [1, 10].
+
+    Con z = 1 + 9 * fracción normalizada (fracción en [0, 1]):
+
+    - maximizar -> z, que crece con el objetivo;
+    - minimizar -> 10 / (z + epsilon), que decrece con el objetivo.
+
+    Ambos términos cubren el mismo intervalo [1, 10] (salvo el epsilon del
+    denominador), de modo que mejorar cualquier objetivo mejora la aptitud.
+    """
+    obj = np.atleast_2d(np.asarray(objetivos, dtype=float))
+    if obj.shape[-1] != 4:
+        raise ValueError(f"Se esperaban 4 objetivos, llegaron {obj.shape[-1]}")
+
+    rango = escala.maximos - escala.minimos + epsilon
+    fraccion = np.clip((obj - escala.minimos) / rango, 0.0, 1.0)
+    z = 1.0 + 9.0 * fraccion
+
+    terminos = np.empty_like(z)
+    terminos[:, 0] = z[:, 0]                    # productividad (maximizar)
+    terminos[:, 1] = 10.0 / (z[:, 1] + epsilon) # energía por gramo (minimizar)
+    terminos[:, 2] = z[:, 2]                    # eficiencia CO2 (maximizar)
+    terminos[:, 3] = 10.0 / (z[:, 3] + epsilon) # estrés lumínico (minimizar)
+    return terminos
+
+
 def calcular_aptitud_producto(
     objetivos: np.ndarray,
     violacion: Union[float, np.ndarray],
     escala: EscalaNormalizacion,
     epsilon: float = 1e-6,
 ) -> np.ndarray:
-    """Calcula la función de aptitud del profesor como producto de términos normalizados.
+    """Calcula la aptitud en producto de los términos normalizados de los 4 objetivos.
 
     Índices de objetivos:
     0: productividad_biomasa (maximizar) -> z0
-    1: energia_por_gramo     (minimizar) -> 1 / z1
+    1: energia_por_gramo     (minimizar) -> 10 / (z1 + epsilon)
     2: eficiencia_co2        (maximizar) -> z2
-    3: estres_luminico       (minimizar) -> 1 / z3
+    3: estres_luminico       (minimizar) -> 10 / (z3 + epsilon)
 
-    donde zk = 1.0 + 9.0 * clip((obj_k - min_k) / (max_k - min_k + eps), 0, 1) mapeado a [1.0, 10.0].
-    Las minimizaciones usan el inverso: 1.0 / zk.
-    Si hay violación (infactibilidad), se penaliza dividiendo entre (1.0 + violacion).
+    donde zk = 1 + 9 * clip((obj_k - min_k) / (max_k - min_k + eps), 0, 1),
+    de modo que zk y su inverso balanceado están en [1, 10].
+
+    Las violaciones dentro de la tolerancia de factibilidad se consideran cero;
+    el resto penaliza dividiendo entre (1 + v - tolerancia).
     """
     if epsilon <= 0:
         raise ValueError("epsilon debe ser estrictamente positivo")
@@ -104,25 +136,19 @@ def calcular_aptitud_producto(
         raise ValueError(f"Se esperaban 4 objetivos, llegaron {obj.shape[-1]}")
 
     v = np.asarray(violacion, dtype=float)
+    if v.ndim > 0 and v.size != obj.shape[0]:
+        raise ValueError(
+            f"La violación debe ser escalar o tener un valor por individuo ({obj.shape[0]}), "
+            f"pero se recibió forma {v.shape}"
+        )
+    v = v.reshape(-1) if v.ndim > 0 else np.full(obj.shape[0], float(v))
 
-    # Rango normalizado en [1.0, 10.0] para evitar ceros y dar pesos balanceados a cada término
-    rango = escala.maximos - escala.minimos + epsilon
-    fraccion = np.clip((obj - escala.minimos) / rango, 0.0, 2.0)
-    z = 1.0 + 9.0 * fraccion  # z >= 1.0 siempre, garantizando positividad estricta
-
-    # Términos: maximización usa z; minimización usa el inverso 1 / z
-    terminos = np.empty_like(z)
-    terminos[:, 0] = z[:, 0]                  # productividad (maximizar)
-    terminos[:, 1] = 1.0 / (z[:, 1] + epsilon) # energía por gramo (minimizar)
-    terminos[:, 2] = z[:, 2]                  # eficiencia CO2 (maximizar)
-    terminos[:, 3] = 1.0 / (z[:, 3] + epsilon) # estrés lumínico (minimizar)
-
-    # Producto de los 4 términos
+    terminos = calcular_terminos_normalizados(obj, escala, epsilon=epsilon)
     aptitud_base = np.prod(terminos, axis=1)
 
-    # Penalización por violación de restricciones (individuos factibles tienen v=0 -> sin penalización)
-    factor_penalizacion = 1.0 + np.maximum(0.0, v)
-    aptitud_final = aptitud_base / factor_penalizacion
+    # Violaciones dentro de la tolerancia (p. ej. 5e-7) no penalizan.
+    exceso = np.maximum(0.0, v - TOL_FACTIBILIDAD)
+    aptitud_final = aptitud_base / (1.0 + exceso)
 
     if np.ndim(objetivos) == 1:
         return float(aptitud_final[0])
@@ -136,7 +162,7 @@ def evaluar_poblacion(
     config_sim: Optional[ConfigSimulacion] = None,
     escala: Optional[EscalaNormalizacion] = None,
 ) -> EvaluacionPoblacion:
-    """Evalúa una población con el simulador y calcula violación total y aptitud del profesor."""
+    """Evalúa una población con el simulador y calcula violación total y aptitud en producto."""
     genes = validar_genes(poblacion)
     if config_ag is None:
         config_ag = cargar_config_ag()
@@ -151,7 +177,7 @@ def evaluar_poblacion(
     # 2. Violación total (simulador + dominio de genes si alguno quedó fuera)
     violacion_tot = calcular_violacion_total(r_sim.violacion, genes=genes, config_ag=config_ag)
 
-    # 3. Aptitud del profesor
+    # 3. Aptitud en producto
     eps = float(config_ag.get("aptitud", {}).get("epsilon", 1e-6))
     aptitud = calcular_aptitud_producto(matriz_obj, violacion_tot, escala=escala, epsilon=eps)
 

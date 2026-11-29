@@ -1,7 +1,7 @@
 import pytest
 import numpy as np
 
-from src.ag.individuo import cargar_config_ag, generar_individuo, generar_poblacion
+from src.ag.individuo import cargar_config_ag, generar_individuo, generar_poblacion, obtener_limites
 from src.ag.restricciones import (
     calcular_violacion_dominio,
     es_factible,
@@ -9,6 +9,7 @@ from src.ag.restricciones import (
     domina_con_restricciones,
     clasificar_factibilidad,
     DIRECCIONES_OBJETIVOS,
+    TOL_FACTIBILIDAD,
 )
 
 
@@ -108,3 +109,36 @@ def test_clasificar_factibilidad():
     idx_factibles, idx_infactibles = clasificar_factibilidad(violaciones)
     np.testing.assert_array_equal(idx_factibles, [0, 2, 3])
     np.testing.assert_array_equal(idx_infactibles, [1, 4])
+
+
+def test_tolerancia_de_factibilidad_es_unica_y_coherente():
+    assert TOL_FACTIBILIDAD == pytest.approx(1e-6)
+    v = 5e-7  # por debajo de la tolerancia: debe considerarse factible
+
+    assert es_factible(v) is True
+    idx_factibles, idx_infactibles = clasificar_factibilidad(np.array([v]))
+    np.testing.assert_array_equal(idx_factibles, [0])
+    assert len(idx_infactibles) == 0
+
+    obj = np.array([0.2, 0.5, 0.8, 10.0])
+    # Un individuo con v=5e-7 y otro con v=0 compiten como igual de factibles:
+    # la dominancia de Pareto decide (objetivos iguales -> nadie domina).
+    assert domina_con_restricciones(obj, v, obj, 0.0) is False
+    assert domina_con_restricciones(obj, 0.0, obj, v) is False
+    # Ambos infactibles por encima de la tolerancia: gana el de menor violación.
+    assert domina_con_restricciones(obj, 1e-5, obj, 3e-5) is True
+
+
+def test_calcular_violacion_dominio_con_rango_cero(config_ag):
+    import copy
+
+    cfg = copy.deepcopy(config_ag)
+    cfg["limites_genes"]["luz_bloque_1"]["min"] = 100.0
+    cfg["limites_genes"]["luz_bloque_1"]["max"] = 100.0
+
+    lim_inf, lim_sup = obtener_limites(cfg)
+    genes = (lim_inf + lim_sup) / 2.0
+    genes[0] = 100.5  # exceso de 0.5 sobre una cota con rango cero
+    viol = calcular_violacion_dominio(genes, cfg)
+    assert np.isfinite(viol)
+    assert viol == pytest.approx(0.5)  # exceso / rango de seguridad 1.0

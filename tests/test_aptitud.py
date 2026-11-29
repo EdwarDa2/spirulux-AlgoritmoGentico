@@ -7,8 +7,10 @@ from src.ag.aptitud import (
     EscalaNormalizacion,
     estimar_rangos_normalizacion,
     calcular_aptitud_producto,
+    calcular_terminos_normalizados,
     evaluar_poblacion,
 )
+from src.ag.restricciones import TOL_FACTIBILIDAD
 
 
 @pytest.fixture
@@ -107,8 +109,12 @@ def test_penalizacion_por_violacion(escala_fija):
     apt_muy_violada = calcular_aptitud_producto(obj, 2.0, escala_fija)
 
     assert apt_factible > apt_violada > apt_muy_violada
-    assert apt_violada == pytest.approx(apt_factible / 1.5, rel=1e-5)
-    assert apt_muy_violada == pytest.approx(apt_factible / 3.0, rel=1e-5)
+    assert apt_violada == pytest.approx(apt_factible / (1.0 + 0.5 - TOL_FACTIBILIDAD), rel=1e-5)
+    assert apt_muy_violada == pytest.approx(apt_factible / (1.0 + 2.0 - TOL_FACTIBILIDAD), rel=1e-5)
+
+    # Violaciones por debajo de la tolerancia no penalizan (misma tolerancia
+    # que usa es_factible y la dominancia con restricciones).
+    assert calcular_aptitud_producto(obj, 5e-7, escala_fija) == pytest.approx(apt_factible)
 
 
 def test_sin_division_entre_cero_con_valores_extremos(escala_fija):
@@ -134,3 +140,50 @@ def test_evaluar_poblacion_integracion_con_simulador(escenario, config_ag, escal
     assert evaluacion.factible.shape == (n,)
     assert np.all(np.isfinite(evaluacion.aptitud_producto))
     assert np.all(evaluacion.aptitud_producto > 0)
+
+
+def test_rango_de_cada_termino_esta_en_uno_diez(escala_fija):
+    obj_min = np.array([0.05, 0.05, 0.10, 0.0])
+    obj_max = np.array([0.40, 1.50, 0.95, 200.0])
+
+    terminos = calcular_terminos_normalizados(np.vstack([obj_min, obj_max]), escala_fija)
+    assert terminos.shape == (2, 4)
+    assert np.all(terminos >= 1.0 - 1e-4)
+    assert np.all(terminos <= 10.0 + 1e-4)
+    # Maximizaciones crecen con el objetivo; minimizaciones decrecen.
+    np.testing.assert_allclose(terminos[0], [1.0, 10.0, 1.0, 10.0], atol=1e-4)
+    np.testing.assert_allclose(terminos[1], [10.0, 1.0, 10.0, 1.0], atol=1e-4)
+
+    # Valores fuera del rango se recortan: no pueden superar el término 10.
+    fuera = np.array([1000.0, -5.0, 1000.0, -5.0])
+    t_fuera = calcular_terminos_normalizados(fuera, escala_fija)
+    np.testing.assert_allclose(t_fuera[0], [10.0, 10.0, 10.0, 10.0], atol=1e-4)
+
+
+def test_mejorar_energia_o_estres_tambien_mejora_la_aptitud(escala_fija):
+    base = np.array([0.20, 1.0, 0.60, 100.0])
+    menos_energia = base.copy()
+    menos_energia[1] = 0.10
+    menos_estres = base.copy()
+    menos_estres[3] = 10.0
+
+    apt_base = calcular_aptitud_producto(base, 0.0, escala_fija)
+    assert calcular_aptitud_producto(menos_energia, 0.0, escala_fija) > apt_base
+    assert calcular_aptitud_producto(menos_estres, 0.0, escala_fija) > apt_base
+
+
+def test_violacion_con_forma_columna_no_hace_broadcast(escala_fija):
+    obj = np.array([
+        [0.25, 0.30, 0.70, 20.0],
+        [0.10, 0.80, 0.40, 50.0],
+        [0.35, 0.15, 0.90, 5.0],
+    ])
+    v = np.array([0.0, 0.1, 0.0])
+    apt_plana = calcular_aptitud_producto(obj, v, escala_fija)
+    apt_columna = calcular_aptitud_producto(obj, v.reshape(3, 1), escala_fija)
+
+    assert apt_columna.shape == (3,)
+    np.testing.assert_allclose(apt_columna, apt_plana)
+
+    with pytest.raises(ValueError, match="violación"):
+        calcular_aptitud_producto(obj, np.array([[0.0], [0.1]]), escala_fija)

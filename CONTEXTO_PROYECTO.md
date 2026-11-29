@@ -242,7 +242,7 @@ spirulux/
 
 ## 9. Estado actual
 
-**Pruebas por archivo** (total verificado: **245**, de las cuales 3 vienen de un caso parametrizado):
+**Pruebas por archivo** (total verificado: **246**, de las cuales 3 vienen de un caso parametrizado):
 
 | Archivo | Pruebas | Parte |
 |---|---|---|
@@ -263,11 +263,11 @@ spirulux/
 | `test_ag.py` | 8 | B |
 | `test_tablas.py` | 6 | B |
 | `test_graficas.py` | 5 | B |
-| `test_video.py` | 4 | B |
+| `test_video.py` | 5 | B |
 | `test_main.py` | 4 | B |
 | `test_app.py` | 11 | B |
 
-Suite completa corrida el 2026-11-29: **245 passed in 144.64 s**. Las pruebas que fijaban las limitaciones de carbono/mezclado se actualizaron al implementarlas (C6) y las pruebas de tiempo dejaron de usar umbrales frágiles.
+Suite completa corrida el 2026-11-29: **246 passed in 137.65 s**. Las pruebas que fijaban las limitaciones de carbono/mezclado se actualizaron al implementarlas (C6) y las pruebas de tiempo dejaron de usar umbrales frágiles.
 
 **Resultado de validación vigente:** con las condiciones del experimento de Farges, el modelo da 0.59 g/L y 0.228 g L⁻¹ d⁻¹ contra 0.7 y 0.264 publicados (unos 14 % abajo, conservador). Esa tolerancia (20 %) se fijó después de ver el resultado (C8). El caso del cilindro de Kishi 2020 **no se reproduce** (0.67 g/L y 0.14 g L⁻¹ d⁻¹ contra 1.33–1.42 y 0.27–0.31): queda registrado como pendiente, sin ajustar parámetros para que cuadre (C9).
 
@@ -343,7 +343,7 @@ python -m venv .venv
 pip install -r requirements.txt
 
 # Siempre
-.venv\Scripts\python -m pytest -q      # todas las pruebas (245 verificado el 2026-11-29)
+.venv\Scripts\python -m pytest -q      # todas las pruebas (246 verificado el 2026-11-29)
 python -m streamlit run app.py         # interfaz web (dependencia acordada el 2026-11-29, C11)
 ```
 

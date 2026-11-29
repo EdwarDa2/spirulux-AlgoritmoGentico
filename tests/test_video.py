@@ -1,13 +1,16 @@
 import pytest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 import numpy as np
+
+from matplotlib.figure import Figure
 
 from src.modelo.parametros import cargar_escenario
 from src.ag.individuo import cargar_config_ag
 from src.ag.aptitud import EscalaNormalizacion
 from src.ag.ag import ejecutar_ag
-from src.salidas.video import generar_video_resumen
+from src.salidas.video import _renderizar_frame, generar_video_resumen
 
 
 @pytest.fixture
@@ -33,6 +36,23 @@ def resultado_ag_demo(escenario, config_ag):
         semilla=42,
         escala=escala,
     )
+
+
+def test_renderiza_frame_aun_si_el_backend_no_es_agg():
+    """Streamlit puede dejar fig.canvas sin buffer_rgba; se usa un lienzo Agg explícito."""
+    historial = [
+        SimpleNamespace(generacion=0, mejor_aptitud=1.0, aptitud_promedio=0.5),
+        SimpleNamespace(generacion=1, mejor_aptitud=2.0, aptitud_promedio=0.8),
+    ]
+    objetivos = np.array([[0.5, 0.2, 0.7, 0.0], [0.6, 0.3, 0.8, 0.0]])
+    fig = Figure(figsize=(4, 3), dpi=50)
+    ax1, ax2 = fig.subplots(1, 2)
+
+    with patch("src.salidas.video.plt.subplots", return_value=(fig, (ax1, ax2))):
+        frame = _renderizar_frame(historial, 1, objetivos)
+
+    assert frame.ndim == 3 and frame.shape[2] == 3
+    assert frame.size > 0
 
 
 def test_generar_video_resumen_crea_mp4_valido(resultado_ag_demo, tmp_path):

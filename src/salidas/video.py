@@ -10,6 +10,7 @@ from typing import Optional, Dict, Any, Union
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.backends.backend_agg import FigureCanvasAgg
 import numpy as np
 
 from src.ag.ag import ResultadoAG
@@ -57,9 +58,11 @@ def _renderizar_frame(
     fig.suptitle(f"SpiruLux — Optimización NSGA-II — Generación {gen_actual}", fontsize=12, fontweight="bold")
     fig.tight_layout()
 
-    # Extraer buffer de imagen como RGB
-    fig.canvas.draw()
-    rgba_buffer = np.asarray(fig.canvas.buffer_rgba())
+    # Extraer buffer con un lienzo Agg explícito: el backend global puede ser
+    # otro (Streamlit usa un lienzo sin buffer_rgba) y fig.canvas no sirve.
+    lienzo = FigureCanvasAgg(fig)
+    lienzo.draw()
+    rgba_buffer = np.asarray(lienzo.buffer_rgba())
     rgb_frame = rgba_buffer[:, :, :3].copy()
 
     plt.close(fig)

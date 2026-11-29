@@ -2,7 +2,7 @@
 
 Interfaz gráfica desarrollada en Streamlit.
 
-- Modo rápido (demo) con visualizaciones estrictamente 2D (sin 3D).
+- Modo rápido (demo) con visualizaciones claras y ligeras.
 - Sin finanzas ni costos: la energía se reporta en kWh y kWh/g.
 - Panel visible con las limitaciones del modelo físico.
 - La fórmula de aptitud en producto se muestra siempre junto a su valor.
@@ -315,7 +315,7 @@ def render_pestanas_resultados(
 
     # 1. Pestaña: Frente de Pareto 2D
     with tab_pareto:
-        st.subheader("Proyecciones 2D del Frente de Pareto (sin vistas 3D)")
+        st.subheader("Proyecciones del Frente de Pareto")
         st.markdown(
             "Espacio de soluciones no dominadas proyectado en pares de objetivos. "
             "Las estrellas destacan los **3 mejores individuos representativos**."

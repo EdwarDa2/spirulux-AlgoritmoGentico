@@ -21,7 +21,7 @@
 - Entradas inválidas lanzan `ValueError` con mensaje claro (C5).
 - Lo no modelado devuelve NaN o se declara en `r.advertencias`; nunca se inventa un valor (C6/C9).
 - Tolerancias de validación: si se fijaron después de ver el resultado, se dice (C8).
-- Sin finanzas: energía solo en kWh (C10). Sin dependencias nuevas sin acuerdo (C11).
+- Sin finanzas: energía solo en kWh (C10). Sin dependencias nuevas sin acuerdo (C11): `streamlit` se acordó el 2026-11-29 para la interfaz `app.py` de la Persona B y se añadió a `requirements.txt`.
 - Demo completa < 30 s, sin vista 3D (R5).
 
 ## 3. Checklist por módulo
@@ -38,15 +38,15 @@
 - [x] `config/escenario_base.json`: parámetros con fuente/estado; sección `gases` y fracción de carbono seca.
 - [x] `config/reactor.json`: catálogo de reactores (panel plano y cilindro de Kishi).
 - [x] `config/referencia.json`: Farges, reactor casero y Kishi (pendiente de validación).
-- [x] `docs/fuentes.md`: F1–F16, conflicto de carbono decision A4, verificación del 2026-11-28.
+- [x] `docs/fuentes.md`: F1–F19 (incluye NSGA-II, SBX y mutación polinomial), conflicto de carbono decisión A4, verificaciones del 2026-11-28 y 2026-11-29.
 - [x] Sensibilidad OAT de `kLa_max` y de los provisionales (D8/A5): `src/modelo/sensibilidad.py`, `docs/SENSIBILIDAD.md` y 8 pruebas.
 - [x] Validación de energía contra el reactor casero de 10 L (F5): solo la contabilidad LED (0.864 kWh/d); la geometría es derivada y la productividad no se reproduce, así que no se reclama validación de kWh/g.
 
 ### Algoritmo y salidas (Persona B)
 
 - [x] `individuo.py`, `aptitud.py`, `restricciones.py`, `operadores.py`, `ag.py`.
-- [x] `tablas.py`, `graficas.py`, `video.py`, `main.py`, `config/ag.json`.
-- [x] A1 (límites en ag.json), A2 (aptitud del profesor implementada) y A3 (normalización y epsilon) implementados con pruebas.
+- [x] `tablas.py`, `graficas.py`, `video.py`, `main.py`, `app.py`, `config/ag.json`.
+- [x] A1 (límites en `ag.json`), A2 (aptitud en producto calculada siempre) y A3 (normalización y ε) implementados con pruebas.
 
 ## 4. Estado de las pruebas
 

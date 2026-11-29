@@ -2,6 +2,7 @@
 
 - Fecha de consulta original de F1–F10: 2026-11-22.
 - Revisión del 2026-11-28: fuentes de gases (F11–F15) y constante de Henry (F16), para el módulo `src/modelo/transferencia.py`.
+- Revisión del 2026-11-29: fuentes del algoritmo genético (F17–F19), para `src/ag/`.
 
 | ID | Fuente | Enlace | Datos usados | Lectura | Verificación | Estado |
 |---|---|---|---|---|---|---|
@@ -21,6 +22,9 @@
 | F14 | Norsker et al. 2012, TATuP 21(1):54-62 | https://core.ac.uk/download/328140071.pdf | Eficiencia de sopladores (~80 % a ≤100 mbar), vvm usuales, altura ≤0.5 m | Texto completo (2026-11-22; PDF no accesible el 2026-11-28, cifra contrastada con un extracto de la Academia) | Sus cifras de eficiencia vienen de datos de fabricantes; no incluyen caída de presión en el difusor | Confiable con ese límite |
 | F15 | Zarei et al. 2022, Sustainability 14(12):7503 | https://www.mdpi.com/2071-1050/14/12/7503/htm | 1.62 g/L a 0.524 cm/s; 55.48 % de remoción de CO2 a 0.185 cm/s | Resumen de la versión publicada (2026-11-22; MDPI devolvió 403 el 2026-11-28) | El preprint decía 0.86 g/L; se usa la publicada | Confiable |
 | F16 | Sander 2023, Compilation of Henry's law constants v5.0.0 (base henrys-law.org, CO2 CAS 124-38-9) | https://henrys-law.org/henry/casrn/124-38-9 | Hscp(CO2) = 3.4×10⁻⁴ mol m⁻³ Pa⁻¹ = 3.4×10⁻⁷ mol L⁻¹ Pa⁻¹ a 25 °C | Extracto de la base de datos (2026-11-28) | Segunda fuente independiente para el Hcp = 3.3×10⁻⁷ de F10: coincide en valor y orden de magnitud en 10 compilaciones | Confiable |
+| F17 | Deb, Pratap, Agarwal y Meyarivan 2002, IEEE Trans. Evol. Comput. 6(2):182-197 | https://doi.org/10.1109/4235.996017 | Ordenamiento no dominado rápido O(MN²), elitismo, distancia de hacinamiento, combinación padre+descendencia y dominancia con restricciones (NSGA-II) | Solo abstract (2026-11-29), cotejado en tres fuentes independientes (Birmingham, ACM y DOI) | Coinciden autoría, revista, volumen, páginas y las tres mejoras del método | Confiable para la descripción del algoritmo; las ecuaciones se implementaron siguiendo la forma estándar |
+| F18 | Deb y Agrawal 1995, Complex Systems 9(2):115-148 | https://wpmedia.wolfram.com/sites/13/2018/02/09-2-2.pdf | SBX (cruce binario simulado): distribución del factor β con índice η_c | Texto completo de las ecuaciones (2026-11-29, PDF de la revista) | Se contrastó con el resumen oficial de Complex Systems y con la implementación estándar citada en la literatura | Confiable |
+| F19 | Deb y Goyal 1996, GeneAS, Computer Science and Informatics 26(4):30-45 | https://static.aminer.org/pdf/PDF/000/310/556/optimizing_engineering_designs_using_a_combined_genetic_search.pdf | Mutación polinomial de variable real con índice η_m | Solo referencia bibliográfica y descripción del operador (2026-11-29); no se leyó el artículo completo | La atribución aparece coincide en tres fuentes posteriores; la fórmula implementada es la estándar de la literatura | Confiable como atribución; marcado como resumen |
 
 **Conflicto registrado:** carbono en la biomasa: 50.6 % (F1, base libre de cenizas) contra 32 ± 4 % sobre peso seco (F10). Cambia la eficiencia del CO₂ hasta 1.6 veces. **Decisión A4 (2026-11-28):** se usa 32 % en `fraccion_carbono_biomasa_seca` porque la biomasa `X` del modelo es peso seco; el 50.6 % se conserva como `fraccion_carbono_biomasa` y se documenta la sensibilidad (0.32 a 0.506) en el informe.
 
@@ -34,3 +38,5 @@
 - Cálculo propio: 36 W × 2.5 µmol J⁻¹ (eficacia de F6 usada en el modelo) / 480 µmol m⁻² s⁻¹ = 0.1875 m²; 10 L / (0.1875 m² × 1000 L m⁻³) = 5.33 cm; 36 W × 24 h / 1000 = 0.864 kWh d⁻¹, que coincide con 0.645 kWh g⁻¹ × 1.34 g d⁻¹ publicados.
 - F11 (texto completo, tabla 1): kLa de 0.0018 a 0.0755 s⁻¹ en 13 reactores, media 0.0187 y desviación 0.0185 s⁻¹. Esos extremos fijan los factores de sensibilidad de `kLa_max` (0.21× y 8.7×).
 - Resultado de energía (C9): la **contabilidad** del LED se reproduce exactamente (0.864 kWh d⁻¹), pero con la geometría derivada y T = 25 °C el modelo da ~0.19 g L⁻¹ d⁻¹ frente a 0.12 publicados. **No se presenta el kWh/g del modelo como validado** ni como ahorro. Ver `docs/SENSIBILIDAD.md` y `tests/test_validacion.py`.
+
+**Parámetros del AG (2026-11-29):** `config/ag.json` usa su propio esquema: los genes llevan `min`, `max`, `unidad` y `descripción`; la semilla, probabilidades, η y tamaños son ajustes del algoritmo, no datos del modelo. El baseline de luz continua (135 µmol, 4 cm, D = 0.384 d⁻¹) sale de F1 y `config/referencia.json`; el CO₂ = 1 mL min⁻¹ L⁻¹ y el mezclado = 80 W m⁻³ son supuestos de diseño, no mediciones. F17–F19 cubren las ecuaciones de NSGA-II, SBX y mutación polinomial.

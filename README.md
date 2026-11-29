@@ -11,6 +11,7 @@ python -m venv .venv
 .venv\Scripts\activate          # Git Bash: source .venv/Scripts/activate
 pip install -r requirements.txt
 .venv\Scripts\python -m pytest -q
+python -m streamlit run app.py     # interfaz web (con el entorno activado)
 ```
 
 Uso mínimo del simulador:
@@ -32,7 +33,7 @@ La interfaz completa y lo que debe construir la Persona B están en `docs/INTEGR
 El plan factible `F` es el conjunto de individuos `x ∈ ℝ¹²` tales que:
 
 - `I = { i ∈ ℕ : 1 ≤ i ≤ 8 }` (bloques de luz de 3 h).
-- `q_i(x) ∈ [0, 400]` µmol m⁻² s⁻¹, ∀ `i ∈ I` (propuesta A1, pendiente de cerrar).
+- `q_i(x) ∈ [0, 400]` µmol m⁻² s⁻¹, ∀ `i ∈ I` (rango cerrado en `config/ag.json`).
 - `L(x) ∈ [2, 10]` cm (espesor), `D(x) ∈ [0.05, 0.6]` d⁻¹ (dilución).
 - `C(x) ∈ [0, 2]` mL min⁻¹ L⁻¹ (CO₂), `P(x) ∈ [5, 100]` W m⁻³ (mezclado).
 - `X(t; x) ∈ [0.1, 2.5]` g L⁻¹, ∀ `t` simulado.

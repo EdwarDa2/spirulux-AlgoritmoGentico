@@ -3,4 +3,5 @@ pandas
 matplotlib
 imageio
 imageio-ffmpeg
-pytest  
+pytest
+streamlit

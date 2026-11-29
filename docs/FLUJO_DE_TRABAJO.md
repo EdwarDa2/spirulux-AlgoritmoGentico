@@ -44,9 +44,9 @@
 
 ### Algoritmo y salidas (Persona B)
 
-- [ ] `individuo.py`, `aptitud.py`, `restricciones.py`, `operadores.py`, `ag.py`.
-- [ ] `tablas.py`, `graficas.py`, `video.py`, `main.py`, `config/ag.json`.
-- [ ] Cerrar A1, A2 y A3 con persona B.
+- [x] `individuo.py`, `aptitud.py`, `restricciones.py`, `operadores.py`, `ag.py`.
+- [x] `tablas.py`, `graficas.py`, `video.py`, `main.py`, `config/ag.json`.
+- [x] A1 (límites en ag.json), A2 (aptitud del profesor implementada) y A3 (normalización y epsilon) implementados con pruebas.
 
 ## 4. Estado de las pruebas
 

@@ -19,3 +19,5 @@ Thumbs.db
 # Resultados generados (videos, imágenes, tablas)
 resultados/*
 !resultados/.gitkeep
+
+/context

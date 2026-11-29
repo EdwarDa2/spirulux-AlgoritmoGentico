@@ -1,4 +1,4 @@
-"""Simulador del fotobiorreactor: une luz, crecimiento y energía del LED.
+"""Simulador del fotobiorreactor: luz, crecimiento, carbono, gases y energía.
 
 CONTRATO CON EL AG (no cambiar sin avisar a la otra persona)
     entrada : genes con forma (N, 12) o (12,), en el orden de NOMBRES_GENES
@@ -8,18 +8,29 @@ Modelo: reactor de panel plano iluminado por una cara, bien mezclado, en
 quimiostato (cosecha continua con dilución D). El perfil de 8 bloques de 3 h se
 repite cada día. Los días y las horas son TIEMPO SIMULADO (pasos de dt_h horas).
 
-    dX/dt = r(q(t), X, L, T) - D*X        [g L⁻¹ h⁻¹]   (Euler explícito)
+    dX/dt = r(q(t), X, L, T, f_C) - D*X        [g L⁻¹ h⁻¹]  (Euler explícito)
+    dDIC/dt = D*(DIC_medio - DIC) + N_CO2 - consumo      [mol C L⁻¹ h⁻¹]
 
-Los objetivos se calculan sobre los últimos `dias_eval` días de la simulación.
+Los objetivos se calculan sobre los últimos `dias_eval` días. Las constantes de
+carbono están a 25 °C y el pH solo restringe (no modifica el crecimiento): ver
+`r.advertencias`.
 """
 from dataclasses import dataclass, field
 
 import numpy as np
 
+from .carbono import factor_carbono, ph_desde_dic
 from .crecimiento import tasa_crecimiento
 from .energia import potencia_led
 from .luz import luz_promedio
 from .parametros import valor
+from .transferencia import (
+    M_C,
+    co2_inyectado_moles,
+    energia_mezclado_kwh as energia_mezclado,
+    flujo_co2 as transferencia_co2,
+    velocidad_superficial_gas,
+)
 
 N_BLOQUES = 8
 HORAS_POR_BLOQUE = 3.0
@@ -30,9 +41,10 @@ NOMBRES_GENES = tuple(
 OBJETIVOS = ("productividad_biomasa", "energia_por_gramo", "eficiencia_co2", "estres_luminico")
 
 ADVERTENCIAS = (
-    "eficiencia_co2 no disponible (NaN): falta el modelo de carbono (carbono.py)",
-    "inyeccion_co2 y potencia_mezclado todavia no afectan los resultados",
-    "energia_por_gramo incluye solo la energia del LED (falta la del mezclado)",
+    "constantes de carbono (pK, Hcp) medidas a 25 C; el cultivo opera a 35 C",
+    "no se modela el efecto del pH sobre el crecimiento, solo se restringe su rango",
+    "no se modela la inhibicion por oxigeno ni el realce quimico de la absorcion de CO2 en medio alcalino",
+    "el mezclado no tiene beneficio de luz (no se modelan destellos por turbulencia)",
 )
 
 
@@ -51,6 +63,8 @@ class ConfigSimulacion:
     area_m2: float = 0.1           # área iluminada del panel [m²]
     X_min: float = 0.1             # biomasa mínima (evita el lavado) [g/L]
     X_max: float = 2.5             # biomasa máxima [g/L]
+    pH_min: float = 8.5            # rango de pH aceptable (contexto 6.5.1)
+    pH_max: float = 11.0
     base_estres: str = "promedio"  # 'promedio' (luz que ve el cultivo) o 'incidente'
     delta_g: float = 1e-6          # evita dividir entre cero en energía por gramo [g]
 
@@ -65,6 +79,8 @@ class ConfigSimulacion:
             raise ValueError("area, biomasa inicial, limites y delta deben ser positivos")
         if self.X_min >= self.X_max:
             raise ValueError("X_min debe ser menor que X_max")
+        if self.pH_min <= 0 or self.pH_max <= self.pH_min:
+            raise ValueError("se requiere 0 < pH_min < pH_max")
 
 
 @dataclass
@@ -72,13 +88,18 @@ class ResultadoSimulacion:
     """Un valor por individuo (arreglos de largo N) en cada campo."""
     productividad_biomasa: np.ndarray   # g L⁻¹ d⁻¹   (maximizar)
     energia_por_gramo: np.ndarray       # kWh g⁻¹     (minimizar)
-    eficiencia_co2: np.ndarray          # 0-1         (maximizar)  NaN por ahora
+    eficiencia_co2: np.ndarray          # 0-1         (maximizar)
     estres_luminico: np.ndarray         # µmol m⁻²    (minimizar)
     violacion: np.ndarray               # 0 = factible; mayor = peor
     energia_led_kwh: np.ndarray
     energia_mezclado_kwh: np.ndarray
     biomasa_cosechada_g: np.ndarray
     biomasa_final_gL: np.ndarray
+    ph_final: np.ndarray                # pH al final de la simulación
+    dic_final_mol_L: np.ndarray         # carbono inorgánico disuelto final
+    carbono_fijado_mol_L: np.ndarray    # C fijado en la biomasa cosechada (dias_eval)
+    co2_inyectado_mol_L: np.ndarray     # CO2 inyectado (dias_eval)
+    co2_transferido_mol_L: np.ndarray   # CO2 neto al líquido (dias_eval)
     advertencias: list = field(default_factory=lambda: list(ADVERTENCIAS))
     series: dict = None                 # solo si simular(..., series=True)
 
@@ -105,7 +126,7 @@ def desempaquetar_genes(genes):
         "co2": g[:, N_BLOQUES + 2],
         "mezclado": g[:, N_BLOQUES + 3],
     }
-    
+
 
 def simular(genes, escenario, config=None, series=False):
     """Simula el cultivo de cada individuo y devuelve sus objetivos."""
@@ -126,55 +147,92 @@ def simular(genes, escenario, config=None, series=False):
     k = valor(escenario, "luz", "k_extincion")
     i_inhibicion = valor(escenario, "luz", "i_inhibicion")
 
+    altura_m = valor(escenario, "gases", "altura_panel_m")
+    dic_medio = valor(escenario, "carbono", "dic_medio")
+    alcalinidad = valor(escenario, "carbono", "alcalinidad_medio")
+    fraccion_c = valor(escenario, "carbono", "fraccion_carbono_biomasa_seca")
+    u_g = velocidad_superficial_gas(g["mezclado"], g["co2"], escenario)
+
     X = np.full(N, cfg.biomasa_inicial)
+    DIC = np.full(N, dic_medio)
+    ph = ph_desde_dic(DIC, alcalinidad, escenario)
     cosecha_gL = np.zeros(N)
-    energia_kwh = np.zeros(N)
+    energia_led_kwh = np.zeros(N)
+    energia_mez_kwh = np.zeros(N)
     estres = np.zeros(N)
     violacion = np.zeros(N)
+    c_fijado = np.zeros(N)
+    c_inyectado = np.zeros(N)
+    c_transferido = np.zeros(N)
     if series:
         s_X = np.zeros((N, n_pasos))
         s_q = np.zeros((N, n_pasos))
         s_Iprom = np.zeros((N, n_pasos))
         s_P = np.zeros((N, n_pasos))
+        s_DIC = np.zeros((N, n_pasos))
+        s_ph = np.zeros((N, n_pasos))
 
+    rango_ph = cfg.pH_max - cfg.pH_min
     for i in range(n_pasos):
         q = g["luces"][:, bloque_de_paso[i]]
-        r = tasa_crecimiento(q, X, L_cm, cfg.T_C, escenario)
+        f_carbono = factor_carbono(DIC, escenario)
+        r = tasa_crecimiento(q, X, L_cm, cfg.T_C, escenario, f_carbono=f_carbono)
         I_prom = luz_promedio(q, X, L_cm, k)
         P_led = potencia_led(q, cfg.area_m2, escenario)
+        flujo_c = transferencia_co2(DIC, ph, u_g, g["co2"], altura_m, cfg.T_C, escenario)
+        consumo_c = r * fraccion_c / M_C                 # g/L/h -> mol C/L/h
 
-        # Restricción de biomasa en todo momento (violación relativa, 0 si cumple)
-        fuera = (np.maximum(0.0, cfg.X_min - X) / cfg.X_min
-                 + np.maximum(0.0, X - cfg.X_max) / cfg.X_max)
-        violacion = np.maximum(violacion, fuera)
+        # Restricciones relativas: biomasa en todo momento y pH en [pH_min, pH_max]
+        fuera_x = (np.maximum(0.0, cfg.X_min - X) / cfg.X_min
+                   + np.maximum(0.0, X - cfg.X_max) / cfg.X_max)
+        fuera_ph = (np.maximum(0.0, cfg.pH_min - ph) / rango_ph
+                    + np.maximum(0.0, ph - cfg.pH_max) / rango_ph)
+        violacion = np.maximum(violacion, fuera_x + fuera_ph)
 
         if i >= inicio_eval:
             cosecha_gL += D_h * X * dt
-            energia_kwh += P_led * dt / 1000.0
+            energia_led_kwh += P_led * dt / 1000.0
+            energia_mez_kwh += energia_mezclado(g["mezclado"], volumen_L, dt)
+            c_inyectado += co2_inyectado_moles(g["co2"], dt, cfg.T_C, escenario)
+            c_transferido += flujo_c * dt
+            c_fijado += consumo_c * dt
             I_estres = I_prom if cfg.base_estres == "promedio" else q
             estres += np.maximum(0.0, I_estres - i_inhibicion) * dt * 3600.0
 
         if series:
             s_X[:, i], s_q[:, i], s_Iprom[:, i], s_P[:, i] = X, q, I_prom, P_led
+            s_DIC[:, i], s_ph[:, i] = DIC, ph
 
+        DIC = np.maximum(DIC + dt * (D_h * (dic_medio - DIC) + flujo_c - consumo_c), 0.0)
+        # Arranque en caliente: el pH cambia poco entre pasos de 0.5 h.
+        ph = ph_desde_dic(DIC, alcalinidad, escenario, iteraciones=16, centro=ph)
         X = np.maximum(X + (r - D_h * X) * dt, 0.0)
 
     cosechado_g = cosecha_gL * volumen_L
+    eficiencia = np.where(c_inyectado > 0.0,
+                          np.minimum(1.0, c_fijado / np.where(c_inyectado > 0.0, c_inyectado, 1.0)),
+                          1.0)
     resultado = ResultadoSimulacion(
         productividad_biomasa=cosecha_gL / cfg.dias_eval,
-        energia_por_gramo=energia_kwh / (cosechado_g + cfg.delta_g),
-        eficiencia_co2=np.full(N, np.nan),
+        energia_por_gramo=(energia_led_kwh + energia_mez_kwh) / (cosechado_g + cfg.delta_g),
+        eficiencia_co2=eficiencia,
         estres_luminico=estres,
         violacion=violacion,
-        energia_led_kwh=energia_kwh,
-        energia_mezclado_kwh=np.zeros(N),
+        energia_led_kwh=energia_led_kwh,
+        energia_mezclado_kwh=energia_mez_kwh,
         biomasa_cosechada_g=cosechado_g,
         biomasa_final_gL=X,
+        ph_final=ph,
+        dic_final_mol_L=DIC,
+        carbono_fijado_mol_L=c_fijado,
+        co2_inyectado_mol_L=c_inyectado,
+        co2_transferido_mol_L=c_transferido,
     )
     if series:
         resultado.series = {
             "tiempo_h": np.arange(n_pasos) * dt,
             "biomasa": s_X, "luz_incidente": s_q,
             "luz_promedio": s_Iprom, "potencia_led_w": s_P,
+            "dic": s_DIC, "ph": s_ph,
         }
     return resultado

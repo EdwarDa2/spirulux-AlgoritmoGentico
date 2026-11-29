@@ -93,13 +93,17 @@ def test_un_solo_individuo_funciona_con_vector_1d(esc):
     assert r.productividad_biomasa.shape == (1,)
 
 
-def test_eficiencia_co2_es_nan_y_lo_demas_es_finito(esc):
+def test_eficiencia_co2_es_finita_y_no_quedan_advertencias_obsoletas(esc):
     r = simular(genes_farges(), esc)
-    assert np.all(np.isnan(r.eficiencia_co2))
-    for nombre in ("productividad_biomasa", "energia_por_gramo", "estres_luminico", "violacion"):
+    assert np.all(np.isfinite(r.eficiencia_co2))
+    assert np.all((r.eficiencia_co2 >= 0.0) & (r.eficiencia_co2 <= 1.0))
+    assert r.eficiencia_co2[0] == 1.0     # decision D5: sin inyeccion no se pierde carbono
+    for nombre in ("productividad_biomasa", "energia_por_gramo", "estres_luminico",
+                   "violacion", "ph_final", "dic_final_mol_L", "energia_mezclado_kwh"):
         assert np.all(np.isfinite(getattr(r, nombre)))
-    assert any("carbono" in a for a in r.advertencias)
-    assert any("mezclado" in a for a in r.advertencias)
+    obsoletas = ("no disponible", "no afectan", "solo la energia")
+    assert not any(texto in a for a in r.advertencias for texto in obsoletas)
+    assert any("25 C" in a for a in r.advertencias)
 
 
 def test_es_determinista(esc):
@@ -160,7 +164,8 @@ def test_energia_por_gramo_es_energia_entre_biomasa_cosechada(esc):
     cfg = ConfigSimulacion()
     r = simular(genes_farges(), esc, cfg)
     assert r.energia_por_gramo[0] == pytest.approx(
-        r.energia_led_kwh[0] / (r.biomasa_cosechada_g[0] + cfg.delta_g))
+        (r.energia_led_kwh[0] + r.energia_mezclado_kwh[0])
+        / (r.biomasa_cosechada_g[0] + cfg.delta_g))
 
 
 def test_energia_por_gramo_no_depende_del_area_del_panel(esc):
@@ -218,15 +223,63 @@ def test_biomasa_sobre_el_maximo_es_infactible(esc):
 
 # ---------- estado actual de las piezas pendientes ----------
 
-def test_por_ahora_co2_y_mezclado_no_cambian_los_resultados(esc):
-    # Documenta una limitación: al agregar carbono.py y el mezclado este test debe
-    # actualizarse (y la advertencia correspondiente desaparecer).
+def test_co2_y_mezclado_ya_afectan_los_resultados(esc):
+    # C6: antes esta prueba fijaba que no afectaban; al implementar carbono.py
+    # y la transferencia de gases se actualiza.
     a = genes_farges()
     b = a.copy()
     b[10], b[11] = 4.0, 80.0
     ra, rb = simular(a, esc), simular(b, esc)
-    assert ra.productividad_biomasa[0] == rb.productividad_biomasa[0]
-    assert ra.energia_por_gramo[0] == rb.energia_por_gramo[0]
+    assert rb.energia_mezclado_kwh[0] > 0.0
+    assert ra.energia_mezclado_kwh[0] == 0.0
+    assert rb.energia_por_gramo[0] > ra.energia_por_gramo[0]
+    assert rb.co2_inyectado_mol_L[0] > 0.0
+    assert np.isfinite(rb.eficiencia_co2[0])
+    assert 0.0 <= rb.eficiencia_co2[0] <= 1.0
+
+
+def test_mas_inyeccion_de_co2_baja_la_eficiencia(esc):
+    eficiencias = []
+    for inyeccion in (0.2, 1.0, 4.0):
+        g = genes_farges()
+        g[10], g[11] = inyeccion, 80.0
+        eficiencias.append(simular(g, esc).eficiencia_co2[0])
+    assert eficiencias[0] > eficiencias[1] > eficiencias[2]
+
+
+def test_la_energia_del_mezclado_es_potencia_por_volumen_y_tiempo(esc):
+    cfg = ConfigSimulacion(dias=2, dias_eval=2)
+    g = genes_farges()
+    g[11] = 50.0
+    r = simular(g, esc, cfg)
+    volumen_L = cfg.area_m2 * 0.04 * 1000.0
+    esperado = 50.0 * volumen_L / 1000.0 * (cfg.dias_eval * 24.0) / 1000.0
+    assert r.energia_mezclado_kwh[0] == pytest.approx(esperado)
+
+
+def test_carbono_limitado_frena_el_crecimiento(esc):
+    import copy
+
+    esc_pobre = copy.deepcopy(esc)
+    esc_pobre["carbono"]["dic_medio"]["valor"] = 1e-4
+    normal = simular(genes_farges(), esc).productividad_biomasa[0]
+    limitado = simular(genes_farges(), esc_pobre).productividad_biomasa[0]
+    assert 0.0 < limitado < normal * 0.9
+
+
+def test_sin_gas_el_DIC_se_conserva_si_no_hay_dilucion_ni_crecimiento(esc):
+    g = genes_farges(luz=0.0, dilucion=0.0)
+    r = simular(g, esc, ConfigSimulacion(dias=2, dias_eval=2))
+    assert r.dic_final_mol_L[0] == pytest.approx(
+        valor(esc, "carbono", "dic_medio"), rel=1e-9)
+
+
+def test_inyectar_mucho_co2_puede_violar_el_rango_de_ph(esc):
+    g = genes_farges()
+    g[10], g[11] = 80.0, 80.0
+    r = simular(g, esc, series=True)
+    assert np.min(r.series["ph"][0]) < 8.5
+    assert r.violacion[0] > 0.0
 
 
 # ---------- series para las gráficas ----------
@@ -236,7 +289,8 @@ def test_series_tienen_la_forma_esperada(esc):
     r = simular(np.vstack([genes_farges(), genes_farges(luz=200.0)]), esc, cfg, series=True)
     T = cfg.dias * 48
     assert r.series["tiempo_h"].shape == (T,)
-    for clave in ("biomasa", "luz_incidente", "luz_promedio", "potencia_led_w"):
+    for clave in ("biomasa", "luz_incidente", "luz_promedio", "potencia_led_w",
+                  "dic", "ph"):
         assert r.series[clave].shape == (2, T)
     assert simular(genes_farges(), esc).series is None
 

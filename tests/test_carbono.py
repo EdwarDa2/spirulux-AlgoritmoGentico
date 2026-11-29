@@ -55,6 +55,30 @@ def test_ida_y_vuelta_ph_alcalinidad_ph(esc):
             assert ph_desde_dic(dic, alc, esc) == pytest.approx(ph, abs=1e-6)
 
 
+def test_arranque_en_caliente_coincide_con_la_biseccion_completa(esc, medio):
+    # La simulacion reutiliza el pH anterior para no hacer 60 iteraciones por paso
+    dic, alc = medio
+    referencia = ph_desde_dic(dic, alc, esc)
+    for centro in (8.5, 9.5, 10.5, 11.5):
+        assert ph_desde_dic(dic, alc, esc, iteraciones=16, centro=centro) == pytest.approx(
+            referencia, abs=1e-4)
+
+
+def test_arranque_en_caliente_retrocede_si_el_centro_esta_lejos(esc, medio):
+    # Inyecciones extremas pueden mover el pH mas de 2 unidades en un paso:
+    # el intervalo acotado no contiene la raiz y debe resolverse completo.
+    dic, alc = medio
+    referencia = ph_desde_dic(dic, alc, esc)
+    for centro in (2.0, 3.0, 13.0):
+        assert ph_desde_dic(dic, alc, esc, iteraciones=16, centro=centro) == pytest.approx(
+            referencia, abs=1e-4)
+
+
+def test_arranque_en_caliente_rechaza_iteraciones_invalidas(esc, medio):
+    with pytest.raises(ValueError, match="iteraciones"):
+        ph_desde_dic(*medio, esc, iteraciones=0)
+
+
 def test_medio_fresco_tiene_ph_cercano_a_10_5(esc, medio):
     # Kishi et al. 2020 ajustaron el medio a pH 10.5 con NaOH
     assert ph_desde_dic(*medio, esc) == pytest.approx(10.5, abs=0.15)

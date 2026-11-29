@@ -47,19 +47,52 @@ def alcalinidad(dic, ph, escenario):
     return np.asarray(dic, dtype=float) * (f_hco3 + 2.0 * f_co3) + KW / h - h
 
 
-def ph_desde_dic(dic, alcalinidad_mol_L, escenario):
-    """pH del medio dado su DIC y su alcalinidad (bisección, vectorizada)."""
+def ph_desde_dic(dic, alcalinidad_mol_L, escenario, iteraciones=60, centro=None):
+    """pH del medio dado su DIC y su alcalinidad (bisección, vectorizada).
+
+    Si se pasa `centro`, se busca en `centro +/- 3` con `iteraciones` pasos:
+    arranque en caliente para la simulación, donde el pH cambia poco entre
+    pasos de tiempo. Con 16 iteraciones el error es menor que 1e-4 de pH.
+    """
     _no_negativo(dic=dic, alcalinidad_mol_L=alcalinidad_mol_L)
+    if iteraciones < 1:
+        raise ValueError("iteraciones debe ser al menos 1")
     dic, alc = np.broadcast_arrays(np.asarray(dic, dtype=float),
                                    np.asarray(alcalinidad_mol_L, dtype=float))
-    lo = np.full(dic.shape, PH_MIN)
-    hi = np.full(dic.shape, PH_MAX)
-    for _ in range(60):
-        medio = 0.5 * (lo + hi)
-        mayor = alcalinidad(dic, medio, escenario) > alc   # la alcalinidad crece con el pH
-        hi = np.where(mayor, medio, hi)
-        lo = np.where(mayor, lo, medio)
-    return 0.5 * (lo + hi)
+    # La alcalinidad crece con el pH. Se evalúa la misma fórmula que
+    # alcalinidad() pero con K1, K2 y h calculados una sola vez por iteración:
+    # la bisección es la parte más costosa de la simulación.
+    K1, K2 = _constantes(escenario)
+
+    def alcalinidad_de(ph):
+        h = 10.0 ** (-np.asarray(ph, dtype=float))
+        k1_h = K1 / h
+        k1k2_h2 = K1 * K2 / (h * h)
+        d = 1.0 + k1_h + k1k2_h2
+        return dic * (k1_h + 2.0 * k1k2_h2) / d + KW / h - h
+
+    def resolver(lo, hi, n):
+        for _ in range(n):
+            medio = 0.5 * (lo + hi)
+            mayor = alcalinidad_de(medio) > alc
+            hi = np.where(mayor, medio, hi)
+            lo = np.where(mayor, lo, medio)
+        return 0.5 * (lo + hi)
+
+    if centro is None:
+        return resolver(np.full(dic.shape, PH_MIN), np.full(dic.shape, PH_MAX), iteraciones)
+
+    centro = np.broadcast_to(np.asarray(centro, dtype=float), dic.shape)
+    ph = resolver(np.clip(centro - 3.0, PH_MIN, PH_MAX),
+                  np.clip(centro + 3.0, PH_MIN, PH_MAX), iteraciones)
+    # Guarda: si el pH cambió más de 3 unidades en un paso, el intervalo
+    # acotado no contiene la raíz. Se detecta por el residuo y se resuelve
+    # completa solo en esos individuos (inyecciones extremas).
+    malo = np.abs(alcalinidad_de(ph) - alc) > 1e-5
+    if np.any(malo):
+        completo = resolver(np.full(dic.shape, PH_MIN), np.full(dic.shape, PH_MAX), 60)
+        ph = np.where(malo, completo, ph)
+    return ph
 
 
 def co2_disuelto(dic, ph, escenario):

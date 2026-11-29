@@ -108,6 +108,12 @@
             "fuente": "12.011 / 23.74, de la formula CH1.575O0.459N0.173S0.006P0.006 (Farges et al. 2009). Es base libre de cenizas; Kishi et al. 2020 midieron 32 +/- 4 % sobre peso seco",
             "estado": "derivado"
         },
+        "fraccion_carbono_biomasa_seca": {
+            "valor": 0.32,
+            "unidad": "g C g-1 biomasa seca",
+            "fuente": "Kishi et al. 2020 (F10): 32 +/- 4 % medido sobre peso seco. Conflicto con el 50.6 % de F1 (base libre de cenizas). Decision A4: la biomasa X del modelo es peso seco, asi que se usa este valor para el carbono fijado; sensitivities 0.32 a 0.506 en docs/fuentes.md",
+            "estado": "provisional"
+        },
         "K_TIC": {
             "valor": 1e-3,
             "unidad": "mol C L-1",
@@ -165,9 +171,53 @@
             "estado": "literatura"
         }
     },
+    "gases": {
+        "kla_max": {
+            "valor": 0.0087,
+            "unidad": "s-1",
+            "fuente": "F12 Reyna-Velarde et al. 2010, panel plano de 50 L con espirulina: kLa(O2) = 0.0087 s-1. Un solo reactor; requiere analisis de sensibilidad (decision D8)",
+            "estado": "provisional"
+        },
+        "u_sat": {
+            "valor": 0.0042,
+            "unidad": "m s-1",
+            "fuente": "F13 Lopez-Hernandez et al. 2019: saturacion del kLa sobre 4.2 mm/s. Medido en Chlorella, se usa como tendencia",
+            "estado": "provisional"
+        },
+        "razon_kla_co2_o2": {
+            "valor": 0.91,
+            "unidad": "adimensional",
+            "fuente": "F11 Uyar et al. 2024, texto completo: kLa(CO2) = 0.91 * kLa(O2)",
+            "estado": "literatura"
+        },
+        "eficiencia_soplador": {
+            "valor": 0.8,
+            "unidad": "adimensional",
+            "fuente": "F14 Norsker et al. 2012: eficiencia de sopladores de canal lateral ~80 % a 100 mbar",
+            "estado": "literatura"
+        },
+        "altura_panel_m": {
+            "valor": 0.5,
+            "unidad": "m",
+            "fuente": "F14 Norsker et al. 2012 (altura <= 0.5 m por el limite de 100 mbar); decision D6 del equipo",
+            "estado": "provisional"
+        },
+        "y_co2_aire": {
+            "valor": 0.0004,
+            "unidad": "mol CO2 mol gas-1",
+            "fuente": "F10 Kishi et al. 2020: ca. 0.04 % de 101325 Pa (40.5 Pa)",
+            "estado": "literatura"
+        },
+        "presion_atm_pa": {
+            "valor": 101325.0,
+            "unidad": "Pa",
+            "fuente": "Presion estandar al nivel del mar; la usa F10 para convertir 0.04 % en 40.5 Pa",
+            "estado": "derivado"
+        }
+    },
     "pendientes": [
-        "potencia de mezclado: relacion con transferencia de gases y perdida de CO2",
         "constante de saturacion de carbono validada para este medio",
-        "acople optico real segun la geometria del reactor (hoy supuesto 1.0)"
+        "acople optico real segun la geometria del reactor (hoy supuesto 1.0)",
+        "correccion de las constantes de carbono y Hcp a 35 C (hoy estan a 25 C)"
     ]
 }

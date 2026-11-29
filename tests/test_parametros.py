@@ -128,3 +128,43 @@ def test_alcalinidad_del_medio_supera_al_DIC(escenario):
 
 def test_solubilidad_del_CO2_en_orden_de_magnitud(escenario):
     assert 1e-7 < valor(escenario, "carbono", "Hcp") < 1e-6
+
+
+def test_parametros_de_gases_tienen_fuente_y_estado(escenario):
+    for nombre in REQUERIDOS["gases"]:
+        p = escenario["gases"][nombre]
+        assert p["fuente"] and p["unidad"] and p["estado"]
+
+
+def test_conflicto_de_carbono_queda_registrado(escenario):
+    # A4: el modelo usa la fraccion medida sobre peso seco, no la libre de cenizas
+    seca = valor(escenario, "carbono", "fraccion_carbono_biomasa_seca")
+    libre_cenizas = valor(escenario, "carbono", "fraccion_carbono_biomasa")
+    assert seca == pytest.approx(0.32)
+    assert 0.28 < seca < libre_cenizas
+    assert escenario["carbono"]["fraccion_carbono_biomasa_seca"]["estado"] == "provisional"
+
+
+def test_catalogo_de_reactores_carga_y_es_valido():
+    from src.modelo.parametros import cargar_reactor, validar_reactor
+
+    reactores = cargar_json("reactor")
+    assert set(reactores) == {"panel_plano_0_5m", "cilindrico_kishi_1L"}
+    assert validar_reactor(reactores) is reactores
+    panel = cargar_reactor()
+    assert panel["altura_m"]["valor"] == pytest.approx(0.5)
+
+
+def test_reactor_desconocido_lanza_error():
+    from src.modelo.parametros import cargar_reactor
+
+    with pytest.raises(ValueError, match="no existe el reactor"):
+        cargar_reactor("tubular_inexistente")
+
+
+def test_altura_del_panel_coincide_con_el_escenario(escenario):
+    from src.modelo.parametros import cargar_reactor
+
+    panel = cargar_reactor()
+    assert panel["altura_m"]["valor"] == pytest.approx(
+        valor(escenario, "gases", "altura_panel_m"))

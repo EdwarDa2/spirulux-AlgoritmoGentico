@@ -1,12 +1,13 @@
 """Punto de entrada principal para SpiruLux.
 
-Responsable: Persona B (Regla C13)
-Requisitos del proyecto:
-- Ejecución completa y modo demo en menos de 30 segundos (Regla R5).
-- Comparación contra luz continua y soluciones aleatorias (Propuesta del profesor).
+Orquesta la optimización y todas las salidas (tablas, gráficas 2D y video),
+e imprime el tiempo total del proceso junto con las limitaciones del modelo.
+
+- El modo rápido (demo) tiene como objetivo completar el proceso en menos de 30 s.
+- Comparación contra luz continua y soluciones aleatorias.
 - Salidas estructuradas: tablas (CSV/MD), gráficas 2D y video resumen en resultados/.
-- Sin finanzas: energía reportada solo en kWh (Regla C10).
-- Declaración de advertencias y limitaciones físicas vigentes (Regla C9).
+- Sin finanzas: la energía se reporta solo en kWh.
+- Las advertencias y limitaciones del modelo se muestran siempre.
 """
 import argparse
 import sys
@@ -29,6 +30,9 @@ from src.salidas.video import generar_video_resumen
 RUTA_BASE = Path(__file__).resolve().parent
 RUTA_RESULTADOS = RUTA_BASE / "resultados"
 
+FORMULA_APTITUD = "Aptitud = z0 · (1/z1) · z2 · (1/z3) / (1 + violación)"
+LIMITE_SEGUNDOS = 30.0
+
 
 def construir_parser() -> argparse.ArgumentParser:
     """Configura los argumentos de línea de comandos."""
@@ -39,13 +43,13 @@ def construir_parser() -> argparse.ArgumentParser:
         "--modo",
         choices=["demo", "completo"],
         default="demo",
-        help="Modo de ejecución: 'demo' (< 30 s, R5) o 'completo' (exploración exhaustiva)",
+        help="Modo de ejecución: 'demo' (modo rápido, objetivo < 30 s) o 'completo' (exploración exhaustiva)",
     )
     parser.add_argument(
         "--semilla",
         type=int,
         default=None,
-        help="Semilla aleatoria fija para reproducibilidad determinista (C4)",
+        help="Semilla aleatoria fija para reproducibilidad determinista",
     )
     parser.add_argument(
         "--dir-salida",
@@ -79,7 +83,7 @@ def main(args: Optional[List[str]] = None) -> int:
     config_ag = cargar_config_ag()
 
     semilla = opciones.semilla if opciones.semilla is not None else int(config_ag.get("semilla", 42))
-    print(f"Semilla fija      : {semilla} (C4 Determinismo)")
+    print(f"Semilla fija      : {semilla} (ejecución determinista)")
 
     # 2. Ejecutar Algoritmo Genético
     print("\n[1/4] Ejecutando optimización multiobjetivo con NSGA-II...")
@@ -119,13 +123,12 @@ def main(args: Optional[List[str]] = None) -> int:
     else:
         print("\n[4/4] Video omitido por bandera --sin-video.")
 
-    t_fin_total = time.perf_counter()
-    duracion_total = t_fin_total - t_inicio_total
-
     # Mostrar resumen en consola
     print("\n" + "=" * 76)
     print("                     RESUMEN DE RESULTADOS")
     print("=" * 76)
+    print(f"\nAptitud en producto: {FORMULA_APTITUD}")
+    print("  zk = objetivo normalizado en [1, 10]; las minimizaciones se expresan como inversos.")
 
     df_comp = tabla_comparativa_baselines(resultado_ag, escenario, config_ag=config_ag)
     print("\n" + dataframe_a_markdown(df_comp) + "\n")
@@ -134,28 +137,33 @@ def main(args: Optional[List[str]] = None) -> int:
     print("TOP 3 INDIVIDUOS REPRESENTATIVOS SELECCIONADOS:")
     for ind in resultado_ag.mejores_tres:
         print(f"\n* {ind['criterio']}:")
-        print(f"  - Aptitud producto : {ind['aptitud_producto']:.4f} | Factible: {ind['factible']}")
+        print(f"  - Aptitud en producto: {ind['aptitud_producto']:.4f} | Factible: {ind['factible']}")
         print(f"  - Productividad    : {ind['objetivos']['productividad_biomasa']:.4f} g/L/d")
         print(f"  - Energía consumida: {ind['objetivos']['energia_por_gramo']:.4f} kWh/g")
         print(f"  - Eficiencia CO2   : {ind['objetivos']['eficiencia_co2'] * 100:.1f} %")
         print(f"  - Estrés lumínico  : {ind['objetivos']['estres_luminico']:.2f} µmol/m²")
 
     print("\n" + "-" * 76)
-    print("LIMITACIONES FÍSICAS VIGENTES DEL MODELO (Reglas C9/C10):")
+    print("LIMITACIONES DEL MODELO Y ENERGÍA EN KWH:")
     for adv in ADVERTENCIAS:
         print(f"  [!] {adv}")
     print("  [!] Sin análisis financiero: la energía se reporta en kWh.")
 
+    # El cronómetro cubre la optimización, todas las salidas y el resumen.
+    t_fin_total = time.perf_counter()
+    duracion_total = t_fin_total - t_inicio_total
+    excede_objetivo = opciones.modo == "demo" and duracion_total >= LIMITE_SEGUNDOS
+
     print("\n" + "=" * 76)
     print(f"Tiempo total transcurrido: {duracion_total:.2f} segundos")
     if opciones.modo == "demo":
-        if duracion_total < 30.0:
-            print(">>> CUMPLE REGLA R5: Demostración completada en MENOS de 30 segundos <<<")
+        if excede_objetivo:
+            print(">>> ATENCIÓN: El modo rápido superó los 30 segundos <<<")
         else:
-            print(">>> ATENCIÓN: La demostración superó los 30 segundos <<<")
+            print(">>> Modo rápido completado en MENOS de 30 segundos <<<")
     print("=" * 76)
 
-    return 0
+    return 1 if excede_objetivo else 0
 
 
 if __name__ == "__main__":

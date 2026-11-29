@@ -1,12 +1,11 @@
 """SpiruLux — Dashboard Interactivo Web para Optimización de Fotobiorreactores.
 
-Responsable: Persona B (Regla C13)
 Interfaz gráfica desarrollada en Streamlit.
-Reglas de diseño respetadas:
-- R5: Modo demo ejecutable en menos de 30 s; visualizaciones estrictamente 2D (sin 3D).
-- C10: Sin finanzas ni costos; la energía se reporta en kWh y kWh/g.
-- C9: Bloque permanente de advertencias con las limitaciones del modelo físico.
-- R4: Mostrar siempre la función de aptitud en producto del profesor.
+
+- Modo rápido (demo) con visualizaciones estrictamente 2D (sin 3D).
+- Sin finanzas ni costos: la energía se reporta en kWh y kWh/g.
+- Panel visible con las limitaciones del modelo físico.
+- La fórmula de aptitud en producto se muestra siempre junto a su valor.
 """
 import copy
 import time
@@ -39,6 +38,9 @@ from src.salidas.video import generar_video_resumen
 
 RUTA_BASE = Path(__file__).resolve().parent
 RUTA_RESULTADOS = RUTA_BASE / "resultados"
+
+FORMULA_APTITUD = "Aptitud = z0 · (1/z1) · z2 · (1/z3) / (1 + violación)"
+LIMITE_SEGUNDOS = 30.0
 
 
 def aplicar_estilos_tipografia() -> None:
@@ -86,7 +88,7 @@ def inicializar_estado_sesion() -> None:
 
 
 def render_encabezado_y_advertencias() -> None:
-    """Renderiza el título principal, descripción y panel de advertencias científicas (Regla C9)."""
+    """Renderiza el título, la descripción, la fórmula de aptitud y las limitaciones del modelo."""
     st.title("SpiruLux — Optimización de Fotobiorreactor de Espirulina")
     st.markdown(
         """
@@ -94,14 +96,15 @@ def render_encabezado_y_advertencias() -> None:
         de *Arthrospira platensis* mediante algoritmos genéticos (NSGA-II).
         """
     )
+    st.markdown(f"**{FORMULA_APTITUD}** — zk es el objetivo normalizado en [1, 10]; las minimizaciones usan inversos.")
 
-    # Panel de advertencias físicas y honestidad científica (Reglas C9 y C10)
-    with st.expander("Limitaciones físicas vigentes y honestidad científica (Reglas C9 / C10)", expanded=False):
+    # Limitaciones del modelo y energía en kWh, visibles desde el inicio.
+    with st.expander("Limitaciones del modelo y energía en kWh", expanded=True):
         st.markdown("**Consideraciones del modelo físico-biológico:**")
         for adv in ADVERTENCIAS:
             st.markdown(f"- *{adv}*")
-        st.markdown("- **Sin finanzas ni costos monetarios:** La energía se calcula y reporta exclusivamente en **kWh** y **kWh/g** (Regla C10).")
-        st.markdown("- **Tiempo simulado:** Las horas y días corresponden a simulación biológica determinista (Regla C4).")
+        st.markdown("- **Sin finanzas ni costos monetarios:** La energía se calcula y reporta exclusivamente en **kWh** y **kWh/g**.")
+        st.markdown("- **Tiempo simulado:** Las horas y días corresponden a simulación biológica determinista.")
 
 
 def render_sidebar(config_ag: Dict[str, Any]) -> Dict[str, Any]:
@@ -113,15 +116,15 @@ def render_sidebar(config_ag: Dict[str, Any]) -> Dict[str, Any]:
         "Modo de ejecución:",
         options=["demo", "completo"],
         index=0,
-        help="El modo 'demo' está optimizado para completar todo en < 30 s (Regla R5).",
+        help="El modo 'demo' es el modo rápido: todo el proceso tiene como objetivo completarse en menos de 30 s.",
     )
 
     cfg_modo = config_ag.get("modo_demo" if modo == "demo" else "modo_completo", {})
 
-    # 2. Semilla fija para determinismo (Regla C4)
+    # 2. Semilla fija para obtener resultados reproducibles
     semilla_default = int(config_ag.get("semilla", 42))
     semilla = st.sidebar.number_input(
-        "Semilla aleatoria (Determinismo C4):",
+        "Semilla aleatoria (resultados reproducibles):",
         value=semilla_default,
         step=1,
         help="Garantiza que la ejecución sea completamente reproducible.",
@@ -211,9 +214,6 @@ def ejecutar_optimizacion_ui(
         callback=callback_ui,
     )
 
-    t_fin = time.perf_counter()
-    duracion = t_fin - t_inicio
-
     dir_salida = RUTA_RESULTADOS
     dir_salida.mkdir(parents=True, exist_ok=True)
 
@@ -225,8 +225,12 @@ def ejecutar_optimizacion_ui(
         p_vid = dir_salida / "video_resumen_optimizacion.mp4"
         ruta_video = generar_video_resumen(resultado_ag, ruta_salida=p_vid, fps=4)
 
+    # El tiempo incluye la optimización y todas las salidas (tablas, gráficas y video).
+    t_fin = time.perf_counter()
+    duracion_total = t_fin - t_inicio
+
     st.session_state.resultado_ag = resultado_ag
-    st.session_state.duracion_total = duracion
+    st.session_state.duracion_total = duracion_total
     st.session_state.modo_ejecutado = modo
     st.session_state.tablas_rutas = rutas_tablas
     st.session_state.graficas_rutas = rutas_graficas
@@ -238,6 +242,7 @@ def ejecutar_optimizacion_ui(
 def render_kpis_mejor_individuo(resultado_ag: ResultadoAG, duracion: Optional[float] = None) -> None:
     """Renderiza el panel de KPIs y tarjetas métricas del individuo con mejor equilibrio global."""
     st.subheader("Indicadores Clave del Plan Óptimo (Mejor Equilibrio Global)")
+    st.markdown(f"**{FORMULA_APTITUD}** — valor del mejor plan: `{resultado_ag.mejores_tres[0]['aptitud_producto']:.4f}`")
 
     mejor = resultado_ag.mejores_tres[0]
     obj = mejor["objetivos"]
@@ -259,7 +264,7 @@ def render_kpis_mejor_individuo(resultado_ag: ResultadoAG, duracion: Optional[fl
     col2.metric(
         label="Consumo Energético (Min)",
         value=f"{energia:.4f} kWh/g",
-        help="Electricidad total (LED + mezclado) por gramo cosechado (Regla C10).",
+        help="Electricidad total (LED + mezclado) por gramo cosechado, en kWh/g.",
     )
     col3.metric(
         label="Eficiencia CO₂ (Max)",
@@ -272,12 +277,12 @@ def render_kpis_mejor_individuo(resultado_ag: ResultadoAG, duracion: Optional[fl
         help="Exposición acumulada sobre el umbral de fotoinhibición.",
     )
 
-    # Fila 2: Aptitud del Profesor, Factibilidad y Rendimiento
+    # Fila 2: Aptitud en producto, factibilidad y rendimiento
     col5, col6, col7 = st.columns(3)
     col5.metric(
-        label="Aptitud del Profesor (Regla R4)",
+        label="Aptitud en producto",
         value=f"{aptitud:.4f}",
-        help="Fórmula en producto normalizada con minimizaciones en inverso y ε > 0.",
+        help=f"{FORMULA_APTITUD}. zk normalizado en [1, 10], minimizaciones en inverso y épsilon > 0.",
     )
     col6.metric(
         label="Estado de Factibilidad",
@@ -310,7 +315,7 @@ def render_pestanas_resultados(
 
     # 1. Pestaña: Frente de Pareto 2D
     with tab_pareto:
-        st.subheader("Proyecciones 2D del Frente de Pareto (Sin 3D, Regla R5)")
+        st.subheader("Proyecciones 2D del Frente de Pareto (sin vistas 3D)")
         st.markdown(
             "Espacio de soluciones no dominadas proyectado en pares de objetivos. "
             "Las estrellas destacan los **3 mejores individuos representativos**."
@@ -431,11 +436,13 @@ def main():
             )
 
         dur = st.session_state.duracion_total
-        cumple_r5 = dur < 30.0 if params_ui["modo"] == "demo" else True
-        if cumple_r5:
-            st.success(f"Optimización finalizada con éxito en {dur:.2f} s. Cumple Regla R5 (< 30 s).")
+        if params_ui["modo"] == "demo":
+            if dur < LIMITE_SEGUNDOS:
+                st.success(f"Proceso completo finalizado en {dur:.2f} s (modo rápido, objetivo < 30 s).")
+            else:
+                st.warning(f"Proceso completo finalizado en {dur:.2f} s: superior al objetivo de 30 s del modo rápido.")
         else:
-            st.warning(f"Optimización finalizada en {dur:.2f} s.")
+            st.success(f"Proceso completo finalizado en {dur:.2f} s.")
 
     # Si ya hay un resultado disponible, renderizar el panel de KPIs y las pestañas
     if st.session_state.resultado_ag is not None:

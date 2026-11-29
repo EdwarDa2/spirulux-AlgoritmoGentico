@@ -1,12 +1,10 @@
 """Generación de gráficas 2D para análisis de resultados del Algoritmo Genético.
 
-Responsable: Persona B (Regla C13)
-Requisitos:
 - Gráfica de evolución de la aptitud por generación.
-- Proyecciones 2D del frente de Pareto (Regla R5: sin vista 3D).
+- Proyecciones 2D del frente de Pareto, sin vistas 3D.
 - Perfil de luz en bloques de 3 h comparado con baseline continuo.
 - Series temporales dinámicas (biomasa, pH, DIC, potencia LED).
-- Sin métricas financieras ni costos (Regla C10).
+- Sin métricas financieras ni costos: la energía se reporta en kWh.
 """
 from pathlib import Path
 from typing import Optional, Dict, Any, Union
@@ -54,7 +52,7 @@ def graficar_frente_pareto_2d(
     resultado_ag: ResultadoAG,
     ruta_salida: Optional[Union[str, Path]] = None,
 ) -> plt.Figure:
-    """Proyecciones en 2D del Frente de Pareto entre pares de objetivos (sin 3D, R5)."""
+    """Proyecciones en 2D del Frente de Pareto entre pares de objetivos (sin vistas 3D)."""
     obj = resultado_ag.frente_pareto_objetivos
 
     prod = obj[:, 0]

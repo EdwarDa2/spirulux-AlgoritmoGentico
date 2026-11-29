@@ -1,12 +1,10 @@
 """Generación de tablas y análisis comparativo con baselines (luz continua y aleatorio).
 
-Responsable: Persona B (Regla C13)
-Requisitos:
 - Tabla del mejor individuo por generación.
 - Tabla detallada de al menos los tres mejores individuos.
 - Comparación contra operación con luz continua y soluciones aleatorias.
 - Exportación en DataFrame de pandas, CSV y formato Markdown.
-- Sin métricas financieras ni costos (Regla C10).
+- Sin métricas financieras ni costos: la energía se reporta en kWh.
 """
 from pathlib import Path
 from typing import Optional, Dict, Any, List, Union
@@ -194,7 +192,7 @@ def tabla_comparativa_baselines(
 
 
 def dataframe_a_markdown(df: pd.DataFrame) -> str:
-    """Convierte un DataFrame a formato tabla Markdown sin requerir 'tabulate' (Regla C11)."""
+    """Convierte un DataFrame a formato tabla Markdown sin dependencias adicionales."""
     headers = [str(c) for c in df.columns]
     filas = []
     for _, row in df.iterrows():

@@ -1,8 +1,8 @@
 """Generación de video resumen de la optimización del Algoritmo Genético.
 
-Responsable: Persona B (Regla C13)
 Usa imageio e imageio-ffmpeg para producir un video animado (.mp4) de la evolución
-de la aptitud y el frente de Pareto a lo largo de las generaciones.
+de la aptitud y el frente de Pareto a lo largo de las generaciones. Si la escritura
+falla, se elimina cualquier archivo parcial y se informa del error.
 """
 from pathlib import Path
 from typing import Optional, Dict, Any, Union
@@ -71,7 +71,12 @@ def generar_video_resumen(
     ruta_salida: Optional[Union[str, Path]] = None,
     fps: int = 4,
 ) -> Path:
-    """Genera un archivo de video .mp4 o animación con el proceso de optimización."""
+    """Genera el archivo de video solicitado con el proceso de optimización.
+
+    El formato se deduce de la extensión de ``ruta_salida``. No se cambia el
+    formato de forma silenciosa: si falla la escritura, se retira el archivo
+    parcial y se lanza ``RuntimeError`` con el detalle.
+    """
     import imageio.v2 as imageio
 
     if ruta_salida is None:
@@ -95,10 +100,22 @@ def generar_video_resumen(
 
     try:
         imageio.mimsave(str(p_salida), frames, fps=fps)
-    except Exception:
-        # Fallback en caso de incompatibilidad con contenedor
-        if p_salida.suffix.lower() == ".mp4":
-            p_salida = p_salida.with_suffix(".gif")
-        imageio.mimsave(str(p_salida), frames, fps=fps)
+    except Exception as exc:
+        # No se deja un archivo corrupto ni se cambia de formato sin avisar.
+        if p_salida.exists():
+            p_salida.unlink()
+        raise RuntimeError(f"No se pudo generar el video en {p_salida}: {exc}") from exc
+
+    if not p_salida.exists() or p_salida.stat().st_size == 0:
+        if p_salida.exists():
+            p_salida.unlink()
+        raise RuntimeError(f"No se pudo generar el video en {p_salida}: el archivo quedó vacío")
+
+    if p_salida.suffix.lower() == ".mp4":
+        with open(p_salida, "rb") as f:
+            cabecera = f.read(8)
+        if cabecera[4:8] != b"ftyp":
+            p_salida.unlink()
+            raise RuntimeError(f"No se pudo generar el video en {p_salida}: el archivo no es un MP4 válido")
 
     return p_salida

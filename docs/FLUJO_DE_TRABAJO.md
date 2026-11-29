@@ -46,7 +46,7 @@
 
 - [ ] `individuo.py`, `aptitud.py`, `restricciones.py`, `operadores.py`, `ag.py`.
 - [ ] `tablas.py`, `graficas.py`, `video.py`, `main.py`, `config/ag.json`.
-- [ ] Cerrar A1, A2 y A3 con B/profesor.
+- [ ] Cerrar A1, A2 y A3 con persona B.
 
 ## 4. Estado de las pruebas
 

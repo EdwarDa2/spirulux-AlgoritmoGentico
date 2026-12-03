@@ -26,7 +26,7 @@ r.a_matriz()                    # (N, 4): productividad, energía por gramo, efi
 r.violacion                     # 0 = plan factible
 ```
 
-La interfaz completa y lo que debe construir la Persona B están en `docs/INTEGRACION_PERSONA_B.md`.
+La interfaz se ejecuta con `python -m streamlit run app.py`.
 
 ## Restricciones (notación de conjuntos)
 
@@ -58,6 +58,6 @@ El plan factible `F` es el conjunto de individuos `x ∈ ℝ¹²` tales que:
 
 Los valores son de **simulación con parámetros de literatura**, no mediciones propias. La validación del crecimiento cubre un solo caso (Farges 2009, ~14 % por debajo, tolerancia 20 % documentada). La energía depende de un acople óptico supuesto en 1.0 y no se presentan ahorros como cifras validadas. Las limitaciones vigentes viajan en `r.advertencias` y se detallan en `CONTEXTO_PROYECTO.md` (sección 11). Sin finanzas: energía solo en kWh.
 
-El análisis de sensibilidad de los parámetros provisionales está en `docs/SENSIBILIDAD.md`: el acople óptico y la temperatura son los supuestos más influyentes; `kLa_max` mueve sobre todo el pH.
+El análisis de sensibilidad de los parámetros provisionales está implementado en `src/modelo/sensibilidad.py`: el acople óptico y la temperatura son los supuestos más influyentes; `kLa_max` mueve sobre todo el pH.
 
-Reglas del equipo: `REGLAS_DEL_PROYECTO.md`. Contexto total: `CONTEXTO_PROYECTO.md`.
+Contexto total: `CONTEXTO_PROYECTO.md`.

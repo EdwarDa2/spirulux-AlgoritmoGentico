@@ -2,7 +2,7 @@
 
 - **Actualizado:** 2026-11-29
 - **Roles:** Persona A (modelo y validación) · Persona B (algoritmo genético y salidas)
-- **Documentos hermanos:** `REGLAS_DEL_PROYECTO.md`, `FLUJO_DE_TRABAJO.md`, `INTEGRACION_PERSONA_B.md`, `fuentes.md`
+- **Documento hermano:** `docs/fuentes.md`
 
 Este documento explica qué es el proyecto, cómo está armado, qué hace cada archivo y en qué estado está todo. Si algo aquí contradice a otro documento, se corrige este.
 
@@ -72,7 +72,7 @@ Cada individuo del algoritmo es un **plan de operación**. Para evaluarlo, el si
  +-----------------------------------------------------+
 ```
 
-**El contrato entre A y B es la función `simular(genes, escenario, config, series)`.** Su forma de entrada y salida no se cambia sin avisar. Está detallado en `INTEGRACION_PERSONA_B.md`.
+**El contrato entre A y B es la función `simular(genes, escenario, config, series)`.** Su forma de entrada y salida no se cambia sin avisar y se mantiene en `src/modelo/simulador.py`.
 
 ---
 
@@ -231,10 +231,6 @@ spirulux/
 | `tests/test_*.py` | A y B | Pruebas de cada módulo | Ver sección 9 |
 | `docs/fuentes.md` | A | Registro de fuentes verificadas | Vigente |
 | `docs/CONTEXTO_PROYECTO.md` | A | Este documento | Vigente |
-| `docs/REGLAS_DEL_PROYECTO.md` | A | Reglas del equipo | Vigente |
-| `docs/FLUJO_DE_TRABAJO.md` | A | Flujo y checklists | Vigente |
-| `docs/SENSIBILIDAD.md` | A | Factores, resultados y conclusiones del análisis OAT | Vigente (2026-11-28) |
-| `docs/INTEGRACION_PERSONA_B.md` | A | Contrato vigente, cambios del 2026-11-28 y tareas de B | Vigente (2026-11-28) |
 | `README.md` | A | Entrada al repositorio; restricciones en notación de conjuntos | Hecho |
 | `requirements.txt`, `pytest.ini`, `.gitignore` | A | Dependencias, configuración de pruebas, exclusiones de Git | Hecho |
 
@@ -271,7 +267,7 @@ Suite completa corrida el 2026-11-29: **246 passed in 137.65 s**. Las pruebas qu
 
 **Resultado de validación vigente:** con las condiciones del experimento de Farges, el modelo da 0.59 g/L y 0.228 g L⁻¹ d⁻¹ contra 0.7 y 0.264 publicados (unos 14 % abajo, conservador). Esa tolerancia (20 %) se fijó después de ver el resultado (C8). El caso del cilindro de Kishi 2020 **no se reproduce** (0.67 g/L y 0.14 g L⁻¹ d⁻¹ contra 1.33–1.42 y 0.27–0.31): queda registrado como pendiente, sin ajustar parámetros para que cuadre (C9).
 
-El detalle de lo hecho y lo pendiente, con casillas, está en `FLUJO_DE_TRABAJO.md`, sección 7.
+El estado de las pruebas y los módulos se resume en esta sección.
 
 ---
 
@@ -305,7 +301,7 @@ El detalle de lo hecho y lo pendiente, con casillas, está en `FLUJO_DE_TRABAJO.
 - Los resultados son de **simulación con parámetros de literatura**. Para recomendar un diseño real harían falta mediciones de laboratorio.
 - La validación del crecimiento cubre **un solo punto** (LED rojo, 4 cm, 135 µmol). Fuera de ahí el modelo es una extrapolación; conviene acotar los rangos de los genes.
 - **La energía no está validada.** Incluye LED y mezclado, pero depende del acople óptico (supuesto 1.0, real posiblemente 0.3 a 0.4), de la eficacia del LED y del kLa del soplador. En el reactor casero de 10 L (F5) solo se reproduce la contabilidad del LED (0.864 kWh/d); la geometría se derivó del acople supuesto y el modelo sobreestima su productividad (~0.19 contra 0.12 g L⁻¹ d⁻¹).
-- El análisis de sensibilidad es OAT sobre un solo plan (no explora interacciones); ver `docs/SENSIBILIDAD.md`.
+- El análisis de sensibilidad es OAT sobre un solo plan (no explora interacciones); ver `src/modelo/sensibilidad.py`.
 - El kLa viene de **un solo reactor** y los kLa publicados varían de 0.0018 a 0.0755 s⁻¹ entre diseños.
 - Las constantes del carbono están a 25 °C y el cultivo opera a 35 °C.
 - **No se modelan:** inhibición por oxígeno, efecto del pH en el crecimiento, aumento químico de la absorción de CO₂ en medio alcalino, ni beneficio de luz intermitente por mezclado.

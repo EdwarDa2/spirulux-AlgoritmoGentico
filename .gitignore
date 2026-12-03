@@ -20,9 +20,13 @@ Thumbs.db
 resultados/*
 !resultados/.gitkeep
 
-# Guías de trabajo local (no se suben al repositorio)
+# Documentación de trabajo local (no se sube al repositorio)
+REGLAS_DEL_PROYECTO.md
 docs/GUIA_DE_ESTUDIO.md
 docs/GUIA_DE_PRESENTACION.md
 docs/GUIA_DE_LA_INTERFAZ.md
+docs/FLUJO_DE_TRABAJO.md
+docs/INTEGRACION_PERSONA_B.md
+docs/SENSIBILIDAD.md
 
 /context

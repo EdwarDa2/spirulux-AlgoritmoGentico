@@ -1,0 +1,118 @@
+{
+    "descripcion": "Configuración del Algoritmo Genético (NSGA-II) y límites de optimización para SpiruLux",
+    "semilla": 42,
+    "algoritmo": {
+        "probabilidad_cruce": 0.9,
+        "probabilidad_mutacion": 0.08333333333333333,
+        "eta_cruce": 15.0,
+        "eta_mutacion": 20.0
+    },
+    "aptitud": {
+        "epsilon": 1e-06,
+        "n_muestras_normalizacion": 200,
+        "modo_escalar": false
+    },
+    "limites_genes": {
+        "luz_bloque_1": {
+            "min": 0.0,
+            "max": 400.0,
+            "unidad": "umol m-2 s-1",
+            "descripcion": "Intensidad LED franja 00:00 - 03:00"
+        },
+        "luz_bloque_2": {
+            "min": 0.0,
+            "max": 400.0,
+            "unidad": "umol m-2 s-1",
+            "descripcion": "Intensidad LED franja 03:00 - 06:00"
+        },
+        "luz_bloque_3": {
+            "min": 0.0,
+            "max": 400.0,
+            "unidad": "umol m-2 s-1",
+            "descripcion": "Intensidad LED franja 06:00 - 09:00"
+        },
+        "luz_bloque_4": {
+            "min": 0.0,
+            "max": 400.0,
+            "unidad": "umol m-2 s-1",
+            "descripcion": "Intensidad LED franja 09:00 - 12:00"
+        },
+        "luz_bloque_5": {
+            "min": 0.0,
+            "max": 400.0,
+            "unidad": "umol m-2 s-1",
+            "descripcion": "Intensidad LED franja 12:00 - 15:00"
+        },
+        "luz_bloque_6": {
+            "min": 0.0,
+            "max": 400.0,
+            "unidad": "umol m-2 s-1",
+            "descripcion": "Intensidad LED franja 15:00 - 18:00"
+        },
+        "luz_bloque_7": {
+            "min": 0.0,
+            "max": 400.0,
+            "unidad": "umol m-2 s-1",
+            "descripcion": "Intensidad LED franja 18:00 - 21:00"
+        },
+        "luz_bloque_8": {
+            "min": 0.0,
+            "max": 400.0,
+            "unidad": "umol m-2 s-1",
+            "descripcion": "Intensidad LED franja 21:00 - 24:00"
+        },
+        "espesor_cultivo": {
+            "min": 2.0,
+            "max": 10.0,
+            "unidad": "cm",
+            "descripcion": "Camino óptico del reactor"
+        },
+        "tasa_dilucion": {
+            "min": 0.05,
+            "max": 0.6,
+            "unidad": "d-1",
+            "descripcion": "Tasa de cosecha continua y recambio diario"
+        },
+        "inyeccion_co2": {
+            "min": 0.0,
+            "max": 2.0,
+            "unidad": "mL min-1 L-1",
+            "descripcion": "Caudal específico de CO2 suministrado"
+        },
+        "potencia_mezclado": {
+            "min": 5.0,
+            "max": 100.0,
+            "unidad": "W m-3",
+            "descripcion": "Potencia eléctrica específica de aireación/burbujeo"
+        }
+    },
+    "modo_demo": {
+        "tamano_poblacion": 30,
+        "generaciones": 15,
+        "descripcion": "Configuración reducida para una ejecución rápida de optimización y salidas"
+    },
+    "modo_completo": {
+        "tamano_poblacion": 100,
+        "generaciones": 50,
+        "descripcion": "Configuración para convergencia profunda del frente de Pareto"
+    },
+    "baselines": {
+        "luz_continua": {
+            "luz_bloque_1": 135.0,
+            "luz_bloque_2": 135.0,
+            "luz_bloque_3": 135.0,
+            "luz_bloque_4": 135.0,
+            "luz_bloque_5": 135.0,
+            "luz_bloque_6": 135.0,
+            "luz_bloque_7": 135.0,
+            "luz_bloque_8": 135.0,
+            "espesor_cultivo": 4.0,
+            "tasa_dilucion": 0.384,
+            "inyeccion_co2": 1.0,
+            "potencia_mezclado": 80.0
+        },
+        "soluciones_aleatorias": {
+            "n_muestras": 100
+        }
+    }
+}

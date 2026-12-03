@@ -1,0 +1,7 @@
+numpy>=2.0
+pandas
+matplotlib
+imageio
+imageio-ffmpeg
+pytest
+streamlit

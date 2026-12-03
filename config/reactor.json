@@ -1,0 +1,42 @@
+{
+    "panel_plano_0_5m": {
+        "altura_m": {
+            "valor": 0.5,
+            "unidad": "m",
+            "fuente": "F14 Norsker et al. 2012: altura <= 0.5 m por el limite de 100 mbar del soplador; decision D6",
+            "estado": "provisional"
+        },
+        "area_iluminada_m2": {
+            "valor": 0.1,
+            "unidad": "m2",
+            "fuente": "Supuesto de diseno del equipo (ConfigSimulacion.area_m2), pendiente A5",
+            "estado": "provisional"
+        },
+        "espesor_cm": {
+            "valor": 4.0,
+            "unidad": "cm",
+            "fuente": "F1 Farges et al. 2009: caso continuo validado con 4 cm de camino optico",
+            "estado": "literatura"
+        },
+        "caras_iluminadas": {
+            "valor": 1,
+            "unidad": "caras",
+            "fuente": "Decision de modelo: panel plano iluminado por una cara (CONTEXTO_PROYECTO seccion 6.6)",
+            "estado": "provisional"
+        }
+    },
+    "cilindrico_kishi_1L": {
+        "diametro_interno_cm": {
+            "valor": 10.6,
+            "unidad": "cm",
+            "fuente": "F10 Kishi et al. 2020: reactor cilindrico de 1 L, diametro interno 106 mm. Candidato de validacion, no usado por el simulador",
+            "estado": "literatura"
+        },
+        "volumen_L": {
+            "valor": 1.0,
+            "unidad": "L",
+            "fuente": "F10 Kishi et al. 2020",
+            "estado": "literatura"
+        }
+    }
+}

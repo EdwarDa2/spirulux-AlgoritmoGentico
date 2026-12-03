@@ -19,3 +19,10 @@ Thumbs.db
 # Resultados generados (videos, imágenes, tablas)
 resultados/*
 !resultados/.gitkeep
+
+# Guías de trabajo local (no se suben al repositorio)
+docs/GUIA_DE_ESTUDIO.md
+docs/GUIA_DE_PRESENTACION.md
+docs/GUIA_DE_LA_INTERFAZ.md
+
+/context

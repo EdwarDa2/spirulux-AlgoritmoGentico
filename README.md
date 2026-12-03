@@ -2,7 +2,7 @@
 
 Sistema inteligente para la optimización multiobjetivo de la operación de un fotobiorreactor de espirulina (*Arthrospira platensis*) mediante algoritmos genéticos.
 
-Un individuo es un plan de operación de 12 genes reales. El simulador evalúa el plan en **tiempo simulado** (días y horas, sin espera real) y devuelve cuatro objetivos que se contradicen entre sí. El motor principal del algoritmo es NSGA-II; la fórmula de aptitud en producto pedida por el profesor se calcula siempre.
+Un individuo es un plan de operación de 12 genes reales. El simulador evalúa el plan en **tiempo simulado** (días y horas, sin espera real) y devuelve cuatro objetivos que se contradicen entre sí. El motor principal del algoritmo es NSGA-II; la fórmula de aptitud en producto se calcula siempre.
 
 ## Instalación y uso
 

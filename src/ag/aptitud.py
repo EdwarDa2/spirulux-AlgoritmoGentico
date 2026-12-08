@@ -144,8 +144,8 @@ def calcular_aptitud_producto(
     v = v.reshape(-1) if v.ndim > 0 else np.full(obj.shape[0], float(v))
 
     terminos = calcular_terminos_normalizados(obj, escala, epsilon=epsilon)
+    
     aptitud_base = np.prod(terminos, axis=1)
-
     # Violaciones dentro de la tolerancia (p. ej. 5e-7) no penalizan.
     exceso = np.maximum(0.0, v - TOL_FACTIBILIDAD)
     aptitud_final = aptitud_base / (1.0 + exceso)

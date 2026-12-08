@@ -30,7 +30,7 @@ from src.salidas.video import generar_video_resumen
 RUTA_BASE = Path(__file__).resolve().parent
 RUTA_RESULTADOS = RUTA_BASE / "resultados"
 
-FORMULA_APTITUD = "Aptitud = z0 · (1/z1) · z2 · (1/z3) / (1 + violación)"
+FORMULA_APTITUD = "Aptitud = z0 * (10/(z1+epsilon)) * z2 * (10/(z3+epsilon)) / (1 + max(0, v-TOL))"
 LIMITE_SEGUNDOS = 30.0
 
 

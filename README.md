@@ -112,7 +112,11 @@ sed -n '146,151p' src/ag/aptitud.py
 Las líneas 99 a 107 normalizan y deciden qué objetivos entran como `z` y cuáles como inverso. Las líneas 146 a 151 multiplican los términos y aplican la penalización por violación.
 
 ## Consultas adicionales frecuentes
+Consultar rango :
 
+```bash
+python -c "import numpy as np; from src.modelo.parametros import cargar_escenario; from src.ag.individuo import cargar_config_ag; from src.ag.aptitud import estimar_rangos_normalizacion; from src.modelo.simulador import simular, OBJETIVOS; esc=cargar_escenario(); cfg=cargar_config_ag(); g=np.array([[135.]*8+[4.,24/62.5,1.,80.]]); r=simular(g,esc); obj=r.a_matriz(); e=estimar_rangos_normalizacion(esc,config_ag=cfg,n_muestras=20); eps=1e-6; rango=e.maximos-e.minimos+eps; fraccion=np.clip((obj-e.minimos)/rango,0.0,1.0); z=1.0+9.0*fraccion; [print(OBJETIVOS[i], 'obj',round(float(obj[0,i]),6),'rango',round(float(rango[i]),6),'fraccion',round(float(fraccion[0,i]),6),'z',round(float(z[0,i]),6)) for i in range(4)]"
+```
 Estas consultas cubren lo que normalmente se pide durante una exposición.
 
 Para mostrar la semilla, el modo demostración y los parámetros de la aptitud:

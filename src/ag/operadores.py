@@ -95,7 +95,7 @@ def mutacion_polinomial(
         rng = crear_rng()
 
     ind = np.copy(individuo)
-    rango = lim_sup - lim_inf
+    #rango = lim_sup - lim_inf
 
     for i in range(len(ind)):
         if rng.random() <= probabilidad_mutacion:

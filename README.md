@@ -99,6 +99,31 @@ Para obtener la aptitud final:
 ```bash
 python -c "import numpy as np; from src.modelo.parametros import cargar_escenario; from src.ag.individuo import cargar_config_ag; from src.ag.aptitud import estimar_rangos_normalizacion, calcular_aptitud_producto; from src.modelo.simulador import simular; esc=cargar_escenario(); cfg=cargar_config_ag(); g=np.array([[135.]*8+[4.,24/62.5,1.,80.]]); r=simular(g,esc); e=estimar_rangos_normalizacion(esc,config_ag=cfg,n_muestras=20); print('aptitud', calcular_aptitud_producto(r.a_matriz(), r.violacion[0], escala=e))"
 ```
+Imprimir semilla y probabilidades :
+```bash
+python -c "from src.ag.individuo import cargar_config_ag; c=cargar_config_ag(); a=c['algoritmo']; print('semilla', c['semilla']); print('cruce', a['probabilidad_cruce'], 'mutacion', a['probabilidad_mutacion'], 'eta_c', a['eta_cruce'], 'eta_m', a['eta_mutacion'])"
+
+```
+Imprimir Reproducctividad :
+```bash
+python -c "import numpy as np; from src.ag.individuo import crear_rng, generar_poblacion, cargar_config_ag; c=cargar_config_ag(); a=generar_poblacion(3,config_ag=c,rng=crear_rng(42,config_ag=c)); b=generar_poblacion(3,config_ag=c,rng=crear_rng(42,config_ag=c)); print('iguales', bool(np.array_equal(a,b))); print(np.round(a,4))"
+
+```
+Imprimir Cruze y mutacion :
+```bash
+python -c "import numpy as np; from src.ag.individuo import crear_rng, obtener_limites, cargar_config_ag; from src.ag.operadores import cruce_sbx, mutacion_polinomial; c=cargar_config_ag(); li,ls=obtener_limites(c); rng=crear_rng(config_ag=c); p1=np.array([100.]*8+[5.,0.3,1.,50.]); p2=np.array([200.]*8+[7.,0.5,0.,80.]); h1,h2=cruce_sbx(p1,p2,li,ls,0.9,15.0,rng=rng); print('hijo1',np.round(h1,4)); print('hijo2',np.round(h2,4)); y=mutacion_polinomial(h1,li,ls,0.5,20.0,rng=rng); print('mutado',np.round(y,4)); print('cambiaron',np.where(np.abs(y-h1)>1e-12)[0])"
+
+```
+Imprimir poda :
+```bash
+python -c "from src.modelo.parametros import cargar_escenario; from src.ag.ag import ejecutar_ag; r=ejecutar_ag(cargar_escenario(),modo='demo',semilla=42); print('poblacion final', r.poblacion_final.genes.shape); print('frente', len(r.frente_pareto_genes)); print('historial', len(r.historial)); print('mejor apt', round(float(r.historial[-1].mejor_aptitud),2))"
+
+```
+imprimir Torneo :
+```bash 
+python -c "import numpy as np; from src.ag.individuo import crear_rng; from src.ag.operadores import seleccion_torneo_binario; rng=crear_rng(42); rangos=np.array([0,1,1,0]); dist=np.array([np.inf,2.0,5.0,np.inf]); print('ganador', seleccion_torneo_binario(1,2,rangos,dist,rng=rng))"
+
+```
 
 El comando de aptitud usa 20 muestras para que la respuesta sea rápida. El valor configurado por defecto es 200 en `config/ag.json`; cambiar ese número modifica los rangos estimados, pero no la fórmula.
 
